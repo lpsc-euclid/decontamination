@@ -667,20 +667,30 @@ class SOM_Abstract(object):
 
     ####################################################################################################################
 
-    def get_winners(self, dataset: np.ndarray, enable_gpu: bool = True, threads_per_blocks: typing.Optional[int] = None) -> np.ndarray:
+    def get_winners(self, dataset: typing.Union[np.ndarray, typing.Callable], enable_gpu: bool = True, threads_per_blocks: typing.Optional[int] = None) -> np.ndarray:
 
         """
         For the given input, returns a vector of the best matching unit indices :math:`\\in[0,m\\times n-1]`.
 
         Parameters
         ----------
-        dataset : np.ndarray
+        dataset : typing.Union[np.ndarray, typing.Callable]
             Dataset array of shape :math:`(N_\\mathrm{samples},\\mathrm{dim})`.
         enable_gpu : bool, default: **True**
             If available, run on GPU rather than CPU.
         threads_per_blocks : int, default: **None** ≡ maximum
             Number of GPU threads per blocks.
         """
+
+        ################################################################################################################
+
+        if callable(dataset):
+
+            generator = dataset()
+
+            dataset = list(generator())
+
+            dataset = np.concatenate(dataset, axis = 0)
 
         ################################################################################################################
 

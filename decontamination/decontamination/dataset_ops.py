@@ -7,8 +7,17 @@
 ########################################################################################################################
 
 import typing
+import functools
 
 import numpy as np
+
+########################################################################################################################
+# BUILDER                                                                                                              #
+########################################################################################################################
+
+def _generator_factory_builder(f: typing.Callable, *builders: typing.Callable) -> typing.Callable:
+
+    return functools.partial(f, *(builder() for builder in builders))
 
 ########################################################################################################################
 # APPLY                                                                                                                #
@@ -24,16 +33,11 @@ def _array_apply(f: typing.Callable, *arrays: np.ndarray) -> np.ndarray:
 
 ########################################################################################################################
 
-def _generator_factory_apply(f: typing.Callable, *datasets: typing.Callable) -> typing.Callable:
+def _generator_factory_apply(f: typing.Callable, *datasets: typing.Callable) -> typing.Generator:
 
-    # noinspection PyArgumentList
-    def builder():
+    for chunks in zip(*(dataset() for dataset in datasets), strict = True):
 
-        for chunks in zip(*(dataset() for dataset in datasets)):
-
-            yield _array_apply(f, *chunks)
-
-    return builder
+        yield _array_apply(f, *chunks)
 
 ########################################################################################################################
 
@@ -49,7 +53,7 @@ def ds_apply(f: typing.Callable, *datasets: typing.Union[np.ndarray, typing.Call
 
     elif all(callable(dataset) for dataset in datasets):
 
-        return _generator_factory_apply(f, *datasets)
+        return functools.partial(_generator_factory_builder, functools.partial(_generator_factory_apply, f), *datasets)
 
     else:
 
@@ -69,15 +73,11 @@ def _array_add(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 
 ########################################################################################################################
 
-def _generator_factory_add(a: typing.Callable, b: typing.Callable) -> typing.Callable:
+def _generator_factory_add(a: typing.Callable, b: typing.Callable) -> typing.Generator:
 
-    def builder():
+    for a_chunk, b_chunk in zip(a(), b(), strict = True):
 
-        for a_chunk, b_chunk in zip(a(), b()):
-
-            yield _array_add(a_chunk, b_chunk)
-
-    return builder
+        yield _array_add(a_chunk, b_chunk)
 
 ########################################################################################################################
 
@@ -89,11 +89,11 @@ def ds_add(a: typing.Union[np.ndarray, typing.Callable], b: typing.Union[np.ndar
 
     elif callable(a) and callable(b):
 
-        return _generator_factory_add(a, b)
+        return functools.partial(_generator_factory_builder, _generator_factory_add, a, b)
 
     else:
 
-        raise ValueError("`a` and `b` must both be arrays or both be callable")
+        raise ValueError('`a` and `b` must both be arrays or both be callable')
 
 ########################################################################################################################
 # SUBTRACT                                                                                                             #
@@ -109,15 +109,11 @@ def _array_subtract(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 
 ########################################################################################################################
 
-def _generator_factory_subtract(a: typing.Callable, b: typing.Callable) -> typing.Callable:
+def _generator_factory_subtract(a: typing.Callable, b: typing.Callable) -> typing.Generator:
 
-    def builder():
+    for a_chunk, b_chunk in zip(a(), b(), strict = True):
 
-        for a_chunk, b_chunk in zip(a(), b()):
-
-            yield _array_subtract(a_chunk, b_chunk)
-
-    return builder
+        yield _array_subtract(a_chunk, b_chunk)
 
 ########################################################################################################################
 
@@ -129,11 +125,11 @@ def ds_subtract(a: typing.Union[np.ndarray, typing.Callable], b: typing.Union[np
 
     elif callable(a) and callable(b):
 
-        return _generator_factory_subtract(a, b)
+        return functools.partial(_generator_factory_builder, _generator_factory_subtract, a, b)
 
     else:
 
-        raise ValueError("`a` and `b` must both be arrays or both be callable")
+        raise ValueError('`a` and `b` must both be arrays or both be callable')
 
 ########################################################################################################################
 # MULTIPLY                                                                                                             #
@@ -149,15 +145,11 @@ def _array_multiply(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 
 ########################################################################################################################
 
-def _generator_factory_multiply(a: typing.Callable, b: typing.Callable) -> typing.Callable:
+def _generator_factory_multiply(a: typing.Callable, b: typing.Callable) -> typing.Generator:
 
-    def builder():
+    for a_chunk, b_chunk in zip(a(), b(), strict = True):
 
-        for a_chunk, b_chunk in zip(a(), b()):
-
-            yield _array_multiply(a_chunk, b_chunk)
-
-    return builder
+        yield _array_multiply(a_chunk, b_chunk)
 
 ########################################################################################################################
 
@@ -169,11 +161,11 @@ def ds_multiply(a: typing.Union[np.ndarray, typing.Callable], b: typing.Union[np
 
     elif callable(a) and callable(b):
 
-        return _generator_factory_multiply(a, b)
+        return functools.partial(_generator_factory_builder, _generator_factory_multiply, a, b)
 
     else:
 
-        raise ValueError("`a` and `b` must both be arrays or both be callable")
+        raise ValueError('`a` and `b` must both be arrays or both be callable')
 
 ########################################################################################################################
 # DIVIDE                                                                                                               #
@@ -193,15 +185,11 @@ def _array_divide(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 
 ########################################################################################################################
 
-def _generator_factory_divide(a: typing.Callable, b: typing.Callable) -> typing.Callable:
+def _generator_factory_divide(a: typing.Callable, b: typing.Callable) -> typing.Generator:
 
-    def builder():
+    for a_chunk, b_chunk in zip(a(), b(), strict = True):
 
-        for a_chunk, b_chunk in zip(a(), b()):
-
-            yield _array_divide(a_chunk, b_chunk)
-
-    return builder
+        yield _array_divide(a_chunk, b_chunk)
 
 ########################################################################################################################
 
@@ -213,10 +201,10 @@ def ds_divide(a: typing.Union[np.ndarray, typing.Callable], b: typing.Union[np.n
 
     elif callable(a) and callable(b):
 
-        return _generator_factory_divide(a, b)
+        return functools.partial(_generator_factory_builder, _generator_factory_divide, a, b)
 
     else:
 
-        raise ValueError("`a` and `b` must both be arrays or both be callable")
+        raise ValueError('`a` and `b` must both be arrays or both be callable')
 
 ########################################################################################################################

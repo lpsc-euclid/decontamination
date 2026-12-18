@@ -14,10 +14,12 @@
         <a href="https://github.com/lpsc-euclid/decontamination">
             <img src="https://img.shields.io/badge/Alt%20Repo-github.com-success" />
         </a>
+        <!--
         &nbsp;
         <a href="https://sonarqube.in2p3.fr/dashboard?id=decontamination-key">
             <img src="https://sonarqube.in2p3.fr/api/project_badges/measure?project=decontamination-key&metric=coverage&token=sqb_70baaf7c87542fe8555d5bd23fdb95bfaf848b37" crossorigin="anonymous" />
         </a>
+        -->
     </div>
 
 This software is a toolbox for cosmology analysis with three main purposes: handling HEALPix masks (a.k.a. maps,

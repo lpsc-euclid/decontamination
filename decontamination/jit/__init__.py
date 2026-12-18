@@ -370,6 +370,8 @@ class Kernel:
                 for arg in args:
 
                     if isinstance(arg, np.ndarray):
+                        if not (arg.flags.c_contiguous or arg.flags.f_contiguous):
+                            arg = np.ascontiguousarray(arg)
                         new_args.append(cu.to_device(arg))
                     elif isinstance(arg, DeviceArray):
                         # noinspection PyProtectedMember
@@ -509,46 +511,46 @@ class jit(object):
     ####################################################################################################################
 
     @staticmethod
-    def atomic_add(array: np.ndarray, idx: int, val: typing.Union[np.ndarray, np.float32, np.float64, float, np.int32, np.int64, int]) -> typing.Union[np.ndarray, np.float32, np.float64, float, np.int32, np.int64, int]:
+    def atomic_add(array: np.ndarray, idx: typing.Union[int, typing.Tuple[int, ...]], val: typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]) -> typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]:
 
         """
         Performs atomic `array[idx] += val` and returns the old value. Supported on int32/64 and float32/64 operands only.
 
+        CUDA callers must ensure that indices are in bounds and that floating-point values converted to integers are finite and in range.
+
         Parameters
         ----------
         array : np.ndarray
             Array to be modified.
-        idx : int
-            Index in the array.
-        val : typing.Union[np.ndarray, np.float32, np.float64, float, np.int32, np.int64, int]
+        idx : int or typing.Tuple[int, ...]
+            Integer index, or a tuple of integers for a multidimensional array.
+        val : typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]
             New value.
         """
 
-        orig = array[idx]
-        array[idx] += val
-        return orig
+        return atomic.add(array, idx, val)
 
     ####################################################################################################################
 
     @staticmethod
-    def atomic_sub(array: np.ndarray, idx: int, val: typing.Union[np.ndarray, np.float32, np.float64, float, np.int32, np.int64, int]) -> typing.Union[np.ndarray, np.float32, np.float64, float, np.int32, np.int64, int]:
+    def atomic_sub(array: np.ndarray, idx: typing.Union[int, typing.Tuple[int, ...]], val: typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]) -> typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]:
 
         """
         Performs atomic `array[idx] -= val` and returns the old value. Supported on int32/64 and float32/64 operands only.
+
+        CUDA callers must ensure that indices are in bounds and that floating-point values converted to integers are finite and in range.
 
         Parameters
         ----------
         array : np.ndarray
             Array to be modified.
-        idx : int
-            Index in the array.
-        val : typing.Union[np.ndarray, np.float32, np.float64, float, np.int32, np.int64, int]
+        idx : int or typing.Tuple[int, ...]
+            Integer index, or a tuple of integers for a multidimensional array.
+        val : typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]
             New value.
         """
 
-        orig = array[idx]
-        array[idx] -= val
-        return orig
+        return atomic.sub(array, idx, val)
 
     ####################################################################################################################
 

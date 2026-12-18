@@ -8,13 +8,8 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 ########################################################################################################################
 
 import json
-import typing
-
-import numpy as np
 
 from datetime import date
-
-import decontamination.algo.selection as selection
 
 ########################################################################################################################
 
@@ -110,17 +105,11 @@ def skip_member(app, what, name, obj, skip, options):
 # noinspection PyUnusedLocal
 def before_process_signature(app, obj, bound_method):
 
-    numeric_type = typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]]
+    numeric_type = 'typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int]'
 
-    numeric_value = typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]
+    numeric_value = 'np.float32 | np.float64 | float | np.int32 | np.int64 | int'
 
-    ast_node = typing.Union[
-        selection.Selection.UnaryOpNode,
-        selection.Selection.BinaryOpNode,
-        selection.Selection.FloatNumNode,
-        selection.Selection.IntNumNode,
-        selection.Selection.ColNameNode,
-    ]
+    ast_node = 'Selection.UnaryOpNode | Selection.BinaryOpNode | Selection.FloatNumNode | Selection.IntNumNode | Selection.ColNameNode'
 
     if callable(obj):
 
@@ -164,14 +153,11 @@ def process_docstring(app, what, name, obj, options, lines):
 
     ####################################################################################################################
 
-    numeric_type1 = 'Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int]'
-    numeric_type2 = 'Type[Union[np.float32, np.float64, float, np.int32, np.int64, int]]'
+    numeric_type = 'Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int]'
 
-    numeric_value1 = 'np.float32 | np.float64 | float | np.int32 | np.int64 | int'
-    numeric_value2 = 'Union[np.float32, np.float64, float, np.int32, np.int64, int]'
+    numeric_value = 'np.float32 | np.float64 | float | np.int32 | np.int64 | int'
 
-    ast_node1 = 'UnaryOpNode | BinaryOpNode | FloatNumNode | IntNumNode | ColNameNode'
-    ast_node2 = 'Union[UnaryOpNode, BinaryOpNode, FloatNumNode, IntNumNode, ColNameNode]'
+    ast_node = 'UnaryOpNode | BinaryOpNode | FloatNumNode | IntNumNode | ColNameNode'
 
     for index, line in enumerate(lines):
 
@@ -179,12 +165,9 @@ def process_docstring(app, what, name, obj, options, lines):
             line
             .replace('typing.', '')
             .replace('numpy.', 'np.')
-            .replace(numeric_type1, '<numeric type>')
-            .replace(numeric_type2, '<numeric type>')
-            .replace(numeric_value1, '<numeric value>')
-            .replace(numeric_value2, '<numeric value>')
-            .replace(ast_node1, '<ast node>')
-            .replace(ast_node2, '<ast node>')
+            .replace(numeric_type, '<numeric type>')
+            .replace(numeric_value, '<numeric value>')
+            .replace(ast_node, '<ast node>')
         )
 
 ########################################################################################################################

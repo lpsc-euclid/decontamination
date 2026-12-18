@@ -6,6 +6,10 @@
 # license: CeCILL-C
 ########################################################################################################################
 
+from __future__ import annotations
+
+########################################################################################################################
+
 import math
 import tqdm
 import typing
@@ -23,9 +27,9 @@ class HypParamFinder_SOM(object):
 
     Parameters
     ----------
-    dataset : typing.Union[np.ndarray, typing.Callable]
+    dataset : np.ndarray | typing.Callable
         Training dataset array of shape :math:`(N_\\mathrm{samples},\\mathrm{dim})` or generator builder.
-    dataset_weights : typing.Union[np.ndarray, typing.Callable], default: **None**
+    dataset_weights : np.ndarray | typing.Callable, default: **None**
         Training dataset weight array of shape :math:`(N_\\mathrm{samples},)` or generator builder.
     topology : str, default: **None** ≡ **'hexagonal'**
         Neural network topology, either **'square'** or **'hexagonal'**.
@@ -59,7 +63,7 @@ class HypParamFinder_SOM(object):
 
     ####################################################################################################################
 
-    def __init__(self, dataset: typing.Union[np.ndarray, typing.Callable], dataset_weights: typing.Optional[typing.Union[np.ndarray, typing.Callable]] = None, topology: typing.Optional[str] = None, batch: bool = True, use_best_epoch: bool = True, show_progress_bar: bool = True, enable_gpu: bool = True, threads_per_blocks: typing.Optional[int] = None):
+    def __init__(self, dataset: np.ndarray | typing.Callable, dataset_weights: typing.Optional[np.ndarray | typing.Callable] = None, topology: typing.Optional[str] = None, batch: bool = True, use_best_epoch: bool = True, show_progress_bar: bool = True, enable_gpu: bool = True, threads_per_blocks: typing.Optional[int] = None):
 
         self._dataset = dataset
         self._dataset_weights = dataset_weights

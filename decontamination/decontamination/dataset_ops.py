@@ -6,6 +6,10 @@
 # license: CeCILL-C
 ########################################################################################################################
 
+from __future__ import annotations
+
+########################################################################################################################
+
 import typing
 import functools
 
@@ -41,7 +45,7 @@ def _generator_factory_apply(f: typing.Callable, *datasets: typing.Callable) -> 
 
 ########################################################################################################################
 
-def ds_apply(f: typing.Callable, *datasets: typing.Union[np.ndarray, typing.Callable]) -> typing.Union[np.ndarray, typing.Callable]:
+def ds_apply(f: typing.Callable, *datasets: np.ndarray | typing.Callable) -> np.ndarray | typing.Callable:
 
     if not datasets:
 
@@ -81,7 +85,7 @@ def _generator_factory_add(a: typing.Callable, b: typing.Callable) -> typing.Gen
 
 ########################################################################################################################
 
-def ds_add(a: typing.Union[np.ndarray, typing.Callable], b: typing.Union[np.ndarray, typing.Callable]) -> typing.Union[np.ndarray, typing.Callable]:
+def ds_add(a: np.ndarray | typing.Callable, b: np.ndarray | typing.Callable) -> np.ndarray | typing.Callable:
 
     if isinstance(a, np.ndarray) and isinstance(b, np.ndarray):
 
@@ -117,7 +121,7 @@ def _generator_factory_subtract(a: typing.Callable, b: typing.Callable) -> typin
 
 ########################################################################################################################
 
-def ds_subtract(a: typing.Union[np.ndarray, typing.Callable], b: typing.Union[np.ndarray, typing.Callable]) -> typing.Union[np.ndarray, typing.Callable]:
+def ds_subtract(a: np.ndarray | typing.Callable, b: np.ndarray | typing.Callable) -> np.ndarray | typing.Callable:
 
     if isinstance(a, np.ndarray) and isinstance(b, np.ndarray):
 
@@ -153,7 +157,7 @@ def _generator_factory_multiply(a: typing.Callable, b: typing.Callable) -> typin
 
 ########################################################################################################################
 
-def ds_multiply(a: typing.Union[np.ndarray, typing.Callable], b: typing.Union[np.ndarray, typing.Callable]) -> typing.Union[np.ndarray, typing.Callable]:
+def ds_multiply(a: np.ndarray | typing.Callable, b: np.ndarray | typing.Callable) -> np.ndarray | typing.Callable:
 
     if isinstance(a, np.ndarray) and isinstance(b, np.ndarray):
 
@@ -193,7 +197,7 @@ def _generator_factory_divide(a: typing.Callable, b: typing.Callable) -> typing.
 
 ########################################################################################################################
 
-def ds_divide(a: typing.Union[np.ndarray, typing.Callable], b: typing.Union[np.ndarray, typing.Callable]) -> typing.Union[np.ndarray, typing.Callable]:
+def ds_divide(a: np.ndarray | typing.Callable, b: np.ndarray | typing.Callable) -> np.ndarray | typing.Callable:
 
     if isinstance(a, np.ndarray) and isinstance(b, np.ndarray):
 

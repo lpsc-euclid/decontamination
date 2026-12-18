@@ -6,6 +6,10 @@
 # license: CeCILL-C
 ########################################################################################################################
 
+from __future__ import annotations
+
+########################################################################################################################
+
 import tqdm
 import typing
 
@@ -282,7 +286,7 @@ def _compute_exact_equal_area_edges_and_centers(systematics: np.ndarray, n_bins:
 
 ########################################################################################################################
 
-def compute_equal_area_binning_and_statistics(systematics: typing.Union[np.ndarray, typing.Callable], n_bins: int, n_temp_bins: typing.Optional[int] = None, exact: bool = False, show_progress_bar: bool = False) -> typing.Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, int]:
+def compute_equal_area_binning_and_statistics(systematics: np.ndarray | typing.Callable, n_bins: int, n_temp_bins: typing.Optional[int] = None, exact: bool = False, show_progress_bar: bool = False) -> typing.Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, int]:
 
     """
     Computes equal-area binning and global statistics for a set of systematics.
@@ -297,7 +301,7 @@ def compute_equal_area_binning_and_statistics(systematics: typing.Union[np.ndarr
 
     Parameters
     ----------
-    systematics : typing.Union[np.ndarray, typing.Callable]
+    systematics : np.ndarray | typing.Callable
         Input array of shape :math:`(N_\\mathrm{vectors},\\mathrm{dim})` or generator builder.
     n_bins : int
         Number of bins to build for each systematic.
@@ -637,7 +641,7 @@ def _accumulate_equal_area_correlation_chunk(systematics: np.ndarray, galaxy_num
 
 ########################################################################################################################
 
-def compute_equal_area_correlation(systematics: typing.Union[np.ndarray, typing.Callable], galaxy_number_density: typing.Union[np.ndarray, typing.Callable], edges: np.ndarray) -> np.ndarray:
+def compute_equal_area_correlation(systematics: np.ndarray | typing.Callable, galaxy_number_density: np.ndarray | typing.Callable, edges: np.ndarray) -> np.ndarray:
 
     """
     Computes the equal-area correlation between systematics and a galaxy number density.
@@ -656,9 +660,9 @@ def compute_equal_area_correlation(systematics: typing.Union[np.ndarray, typing.
 
     Parameters
     ----------
-    systematics : typing.Union[np.ndarray, typing.Callable]
+    systematics : np.ndarray | typing.Callable
         Systematics of shape :math:`(N_\\mathrm{vectors},\\mathrm{dim})` or generator builder.
-    galaxy_number_density : typing.Union[np.ndarray, typing.Callable]
+    galaxy_number_density : np.ndarray | typing.Callable
         Galaxy number density of shape :math:`(N_\\mathrm{vectors},)` or generator builder.
     edges : np.ndarray
         Array of shape :math:`(\\mathrm{dim},n_\\mathrm{bins}+1)` containing the bin edges for each systematic.

@@ -6,6 +6,10 @@
 # license: CeCILL-C
 ########################################################################################################################
 
+from __future__ import annotations
+
+########################################################################################################################
+
 import math
 import tqdm
 import typing
@@ -33,7 +37,7 @@ class SOM_Abstract(object):
         Number of neuron columns.
     dim : int
         Dimensionality of the input data.
-    dtype : typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]], default: **np.float32**
+    dtype : typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int], default: **np.float32**
         Neural network data type, either **np.float32** or **np.float64**.
     topology : str, default: **None** ≡ **'hexagonal'**
         Neural network topology, either **'square'** or **'hexagonal'**.
@@ -43,7 +47,7 @@ class SOM_Abstract(object):
 
     ####################################################################################################################
 
-    def __init__(self, m: int, n: int, dim: int, dtype: typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]] = np.float32, topology: typing.Optional[str] = None):
+    def __init__(self, m: int, n: int, dim: int, dtype: typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int] = np.float32, topology: typing.Optional[str] = None):
 
         ################################################################################################################
 
@@ -348,7 +352,7 @@ class SOM_Abstract(object):
     ####################################################################################################################
 
     @property
-    def dtype(self) -> typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]]:
+    def dtype(self) -> typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int]:
 
         """Neural network data type."""
 
@@ -529,7 +533,7 @@ class SOM_Abstract(object):
 
     ####################################################################################################################
 
-    def _dataset_batches(self, dataset: typing.Union[np.ndarray, typing.Callable], dataset_weights: typing.Optional[typing.Union[np.ndarray, typing.Callable]], show_progress_bar: bool) -> typing.Iterator[typing.Tuple[np.ndarray, typing.Optional[np.ndarray]]]:
+    def _dataset_batches(self, dataset: np.ndarray | typing.Callable, dataset_weights: typing.Optional[np.ndarray | typing.Callable], show_progress_bar: bool) -> typing.Iterator[typing.Tuple[np.ndarray, typing.Optional[np.ndarray]]]:
 
         dataset_generator_builder = dataset_to_generator_builder(    dataset    )
         density_generator_builder = dataset_to_generator_builder(dataset_weights)
@@ -562,16 +566,16 @@ class SOM_Abstract(object):
 
     ####################################################################################################################
 
-    def compute_errors(self, dataset: typing.Union[np.ndarray, typing.Callable], dataset_weights: typing.Optional[typing.Union[np.ndarray, typing.Callable]] = None, show_progress_bar: bool = False, enable_gpu: bool = True, threads_per_blocks: typing.Optional[int] = None) -> typing.Tuple[float, float]:
+    def compute_errors(self, dataset: np.ndarray | typing.Callable, dataset_weights: typing.Optional[np.ndarray | typing.Callable] = None, show_progress_bar: bool = False, enable_gpu: bool = True, threads_per_blocks: typing.Optional[int] = None) -> typing.Tuple[float, float]:
 
         """
         For the given input, computes the quantization and topographic errors.
 
         Parameters
         ----------
-        dataset : typing.Union[np.ndarray, typing.Callable]
+        dataset : np.ndarray | typing.Callable
             Dataset array of shape :math:`(N_\\mathrm{samples},\\mathrm{dim})` or generator builder.
-        dataset_weights : typing.Union[np.ndarray, typing.Callable], default: **None**
+        dataset_weights : np.ndarray | typing.Callable, default: **None**
             Dataset weight array of shape :math:`(N_\\mathrm{samples},)` or generator builder.
         show_progress_bar : bool, default: **False**
             Specifies whether to display a progress bar.
@@ -623,16 +627,16 @@ class SOM_Abstract(object):
 
     ####################################################################################################################
 
-    def get_activation_map(self, dataset: typing.Union[np.ndarray, typing.Callable], dataset_weights: typing.Optional[typing.Union[np.ndarray, typing.Callable]] = None, show_progress_bar: bool = False, enable_gpu: bool = True, threads_per_blocks: typing.Optional[int] = None) -> np.ndarray:
+    def get_activation_map(self, dataset: np.ndarray | typing.Callable, dataset_weights: typing.Optional[np.ndarray | typing.Callable] = None, show_progress_bar: bool = False, enable_gpu: bool = True, threads_per_blocks: typing.Optional[int] = None) -> np.ndarray:
 
         """
         For the given input, returns a matrix where the element :math:`i,j` is the number of times that the neuron :math:`i,j` have been activated.
 
         Parameters
         ----------
-        dataset : typing.Union[np.ndarray, typing.Callable]
+        dataset : np.ndarray | typing.Callable
             Dataset array of shape :math:`(N_\\mathrm{samples},\\mathrm{dim})` or generator builder.
-        dataset_weights : typing.Union[np.ndarray, typing.Callable], default: **None**
+        dataset_weights : np.ndarray | typing.Callable, default: **None**
             Training dataset weight array of shape :math:`(N_\\mathrm{samples},)` or generator builder.
         show_progress_bar : bool, default: **False**
             Specifies whether to display a progress bar.
@@ -679,14 +683,14 @@ class SOM_Abstract(object):
 
     ####################################################################################################################
 
-    def get_winners(self, dataset: typing.Union[np.ndarray, typing.Callable], enable_gpu: bool = True, threads_per_blocks: typing.Optional[int] = None) -> np.ndarray:
+    def get_winners(self, dataset: np.ndarray | typing.Callable, enable_gpu: bool = True, threads_per_blocks: typing.Optional[int] = None) -> np.ndarray:
 
         """
         For the given input, returns a vector of the best matching unit indices :math:`\\in[0,m\\times n-1]`.
 
         Parameters
         ----------
-        dataset : typing.Union[np.ndarray, typing.Callable]
+        dataset : np.ndarray | typing.Callable
             Dataset array of shape :math:`(N_\\mathrm{samples},\\mathrm{dim})`.
         enable_gpu : bool, default: **True**
             If available, run on GPU rather than CPU.

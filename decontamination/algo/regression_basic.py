@@ -6,6 +6,10 @@
 # license: CeCILL-C
 ########################################################################################################################
 
+from __future__ import annotations
+
+########################################################################################################################
+
 import tqdm
 import typing
 
@@ -28,7 +32,7 @@ class Regression_Basic(regression_abstract.Regression_Abstract):
     ----------
     dim : int
         Dimensionality of the input data.
-    dtype : typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]], default: **np.float32**
+    dtype : typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int], default: **np.float32**
         Neural network data type, either **np.float32** or **np.float64**.
     alpha : float = 0.01
         Learning rate.
@@ -40,7 +44,7 @@ class Regression_Basic(regression_abstract.Regression_Abstract):
 
     ####################################################################################################################
 
-    def __init__(self, dim: int, dtype: typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]] = np.float32, alpha: typing.Optional[float] = 0.01, tolerance: typing.Optional[float] = None):
+    def __init__(self, dim: int, dtype: typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int] = np.float32, alpha: typing.Optional[float] = 0.01, tolerance: typing.Optional[float] = None):
 
         ################################################################################################################
 
@@ -67,7 +71,7 @@ class Regression_Basic(regression_abstract.Regression_Abstract):
 
     ####################################################################################################################
 
-    def train(self, dataset: typing.Union[typing.Tuple[np.ndarray, np.ndarray], typing.Callable], n_epochs: typing.Optional[int] = 1000, analytic: bool = True, compute_error: bool = True, show_progress_bar: bool = False) -> None:
+    def train(self, dataset: typing.Tuple[np.ndarray, np.ndarray] | typing.Callable, n_epochs: typing.Optional[int] = 1000, analytic: bool = True, compute_error: bool = True, show_progress_bar: bool = False) -> None:
 
         ################################################################################################################
 

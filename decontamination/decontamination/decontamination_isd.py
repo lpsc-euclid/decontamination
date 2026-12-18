@@ -6,6 +6,10 @@
 # license: CeCILL-C
 ########################################################################################################################
 
+from __future__ import annotations
+
+########################################################################################################################
+
 import typing
 
 import numpy as np
@@ -27,7 +31,7 @@ class Decontamination_ISD(decontamination_abstract.Decontamination_Abstract):
 
     ####################################################################################################################
 
-    def __init__(self, nside: int, footprint: np.ndarray, coverage: np.ndarray, footprint_systematics: typing.Union[np.ndarray, typing.Callable], galaxy_number_density: typing.Union[np.ndarray, typing.Callable], number_of_bins: int, model: ISDModel = MODEL_LINEAR_FIT):
+    def __init__(self, nside: int, footprint: np.ndarray, coverage: np.ndarray, footprint_systematics: np.ndarray | typing.Callable, galaxy_number_density: np.ndarray | typing.Callable, number_of_bins: int, model: ISDModel = MODEL_LINEAR_FIT):
 
         ################################################################################################################
         # DATASET                                                                                                      #

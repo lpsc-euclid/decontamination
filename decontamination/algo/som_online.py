@@ -6,6 +6,10 @@
 # license: CeCILL-C
 ########################################################################################################################
 
+from __future__ import annotations
+
+########################################################################################################################
+
 import gc
 import tqdm
 import typing
@@ -39,7 +43,7 @@ class SOM_Online(som_abstract.SOM_Abstract):
         Number of neuron columns.
     dim : int
         Dimensionality of the input data.
-    dtype : typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]], default: **np.float32**
+    dtype : typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int], default: **np.float32**
         Neural network data type, either **np.float32** or **np.float64**.
     topology : str, default: **None** ≡ **'hexagonal'**
         Neural network topology, either **'square'** or **'hexagonal'**.
@@ -53,7 +57,7 @@ class SOM_Online(som_abstract.SOM_Abstract):
 
     ####################################################################################################################
 
-    def __init__(self, m: int, n: int, dim: int, dtype: typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]] = np.float32, topology: typing.Optional[str] = None, alpha: float = None, sigma: float = None):
+    def __init__(self, m: int, n: int, dim: int, dtype: typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int] = np.float32, topology: typing.Optional[str] = None, alpha: float = None, sigma: float = None):
 
         ################################################################################################################
 
@@ -168,7 +172,7 @@ class SOM_Online(som_abstract.SOM_Abstract):
 
     ####################################################################################################################
 
-    def train(self, dataset: typing.Union[np.ndarray, typing.Callable], dataset_weights: typing.Optional[typing.Union[np.ndarray, typing.Callable]] = None, n_epochs: typing.Optional[int] = None, n_vectors: typing.Optional[int] = None, use_best_epoch: bool = True, stop_quantization_error: typing.Optional[float] = None, stop_topographic_error: typing.Optional[float] = None, show_progress_bar: bool = False, enable_gpu: bool = True, threads_per_blocks: typing.Optional[int] = None) -> None:
+    def train(self, dataset: np.ndarray | typing.Callable, dataset_weights: typing.Optional[np.ndarray | typing.Callable] = None, n_epochs: typing.Optional[int] = None, n_vectors: typing.Optional[int] = None, use_best_epoch: bool = True, stop_quantization_error: typing.Optional[float] = None, stop_topographic_error: typing.Optional[float] = None, show_progress_bar: bool = False, enable_gpu: bool = True, threads_per_blocks: typing.Optional[int] = None) -> None:
 
         """
         Trains the neural network. Use either the "*number of epochs*" training method by specifying `n_epochs` (then :math:`e\\equiv 0\\dots\\{e_\\mathrm{tot}\\equiv\\mathrm{n\\_epochs}\\}-1`) or the "*number of vectors*" training method by specifying `n_vectors` (then :math:`e\\equiv 0\\dots\\{e_\\mathrm{tot}\\equiv\\mathrm{n\\_vectors}\\}-1`). An online formulation of updating weights is implemented:
@@ -186,9 +190,9 @@ class SOM_Online(som_abstract.SOM_Abstract):
 
         Parameters
         ----------
-        dataset : typing.Union[np.ndarray, typing.Callable]
+        dataset : np.ndarray | typing.Callable
             Training dataset array of shape :math:`(N_\\mathrm{samples},\\mathrm{dim})` or generator builder.
-        dataset_weights : typing.Union[np.ndarray, typing.Callable], default: **None**
+        dataset_weights : np.ndarray | typing.Callable, default: **None**
             Training dataset weight array of shape :math:`(N_\\mathrm{samples},)` or generator builder.
         n_epochs : int, default: **None**
             Optional number of epochs to train for.

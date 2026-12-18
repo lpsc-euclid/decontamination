@@ -6,6 +6,10 @@
 # license: CeCILL-C
 ########################################################################################################################
 
+from __future__ import annotations
+
+########################################################################################################################
+
 import math
 import typing
 
@@ -37,7 +41,7 @@ class SOM_PCA(som_abstract.SOM_Abstract):
         Number of neuron columns.
     dim : int
         Dimensionality of the input data.
-    dtype : typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]], default: **np.float32**
+    dtype : typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int], default: **np.float32**
         Neural network data type, either **np.float32** or **np.float64**.
     topology : str, default: **None** ≡ **'hexagonal'**
         Neural network topology, either **'square'** or **'hexagonal'**.
@@ -47,7 +51,7 @@ class SOM_PCA(som_abstract.SOM_Abstract):
 
     ####################################################################################################################
 
-    def __init__(self, m: int, n: int, dim: int, dtype: typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]] = np.float32, topology: typing.Optional[str] = None):
+    def __init__(self, m: int, n: int, dim: int, dtype: typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int] = np.float32, topology: typing.Optional[str] = None):
 
         if dim < 2:
 
@@ -178,16 +182,16 @@ class SOM_PCA(som_abstract.SOM_Abstract):
 
     ####################################################################################################################
 
-    def train(self, dataset: typing.Union[np.ndarray, typing.Callable], dataset_weights: typing.Optional[typing.Union[np.ndarray, typing.Callable]] = None, min_weight: float = 0.0, max_weight: float = 1.0, scale_by_variance: bool = False, apply_cdf: bool = False, cdf_gain: float = 1.0, show_progress_bar: bool = False) -> None:
+    def train(self, dataset: np.ndarray | typing.Callable, dataset_weights: typing.Optional[np.ndarray | typing.Callable] = None, min_weight: float = 0.0, max_weight: float = 1.0, scale_by_variance: bool = False, apply_cdf: bool = False, cdf_gain: float = 1.0, show_progress_bar: bool = False) -> None:
 
         """
         Trains the neural network from the given dataset.
 
         Parameters
         ----------
-        dataset : typing.Union[np.ndarray, typing.Callable]
+        dataset : np.ndarray | typing.Callable
             Training dataset array of shape :math:`(N_\\mathrm{samples},\\mathrm{dim})` or generator builder.
-        dataset_weights : typing.Union[np.ndarray, typing.Callable], default: **None**
+        dataset_weights : np.ndarray | typing.Callable, default: **None**
             Training dataset weight array of shape :math:`(N_\\mathrm{samples},)` or generator builder.
         min_weight : float, default: **0.0**
             Latent space minimum value.

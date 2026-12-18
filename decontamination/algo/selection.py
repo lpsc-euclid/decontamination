@@ -6,6 +6,10 @@
 # license: CeCILL-C
 ########################################################################################################################
 
+from __future__ import annotations
+
+########################################################################################################################
+
 import re
 import typing
 
@@ -88,7 +92,7 @@ class Selection(object):
     ####################################################################################################################
 
     @staticmethod
-    def _tokenize(expression: str) -> typing.Generator[Token, typing.Any, typing.Any]:
+    def _tokenize(expression: str) -> typing.Generator[Selection.Token, typing.Any, typing.Any]:
 
         for grouping, isfinite_op, not_op, comparison_op, logical_and_op, logical_or_op, bitwise_and_op, bitwise_or_op, float_num, int_num, col_name, blank, unknown in Selection._TOKEN_PATTERN.findall(expression):
 
@@ -200,10 +204,10 @@ class Selection(object):
 
     @staticmethod
     def _pick_token(
-        token_list: typing.List[Token],
+        token_list: typing.List[Selection.Token],
         expected_type: typing.Optional[str] = None,
         expected_value: typing.Optional[str] = None,
-    ) -> typing.Optional[Token]:
+    ) -> typing.Optional[Selection.Token]:
 
         if not token_list:
 
@@ -222,7 +226,7 @@ class Selection(object):
     ####################################################################################################################
 
     @staticmethod
-    def _parse_term(token_list: typing.List[Token]) -> typing.Union[UnaryOpNode, BinaryOpNode, FloatNumNode, IntNumNode, ColNameNode]:
+    def _parse_term(token_list: typing.List[Selection.Token]) -> Selection.UnaryOpNode | Selection.BinaryOpNode | Selection.FloatNumNode | Selection.IntNumNode | Selection.ColNameNode:
 
         ################################################################################################################
 
@@ -289,7 +293,7 @@ class Selection(object):
     ####################################################################################################################
 
     @staticmethod
-    def _parse_isfinite_op(token_list: typing.List[Token]) -> typing.Union[UnaryOpNode, BinaryOpNode, FloatNumNode, IntNumNode, ColNameNode]:
+    def _parse_isfinite_op(token_list: typing.List[Selection.Token]) -> Selection.UnaryOpNode | Selection.BinaryOpNode | Selection.FloatNumNode | Selection.IntNumNode | Selection.ColNameNode:
 
         if token_list and token_list[0].type == 'ISFINITE_OP':
 
@@ -304,7 +308,7 @@ class Selection(object):
     ####################################################################################################################
 
     @staticmethod
-    def _parse_not_op(token_list: typing.List[Token]) -> typing.Union[UnaryOpNode, BinaryOpNode, FloatNumNode, IntNumNode, ColNameNode]:
+    def _parse_not_op(token_list: typing.List[Selection.Token]) -> Selection.UnaryOpNode | Selection.BinaryOpNode | Selection.FloatNumNode | Selection.IntNumNode | Selection.ColNameNode:
 
         if token_list and token_list[0].type == 'NOT_OP':
 
@@ -319,7 +323,7 @@ class Selection(object):
     ####################################################################################################################
 
     @staticmethod
-    def _parse_comparison_op(token_list: typing.List[Token]) -> typing.Union[UnaryOpNode, BinaryOpNode, FloatNumNode, IntNumNode, ColNameNode]:
+    def _parse_comparison_op(token_list: typing.List[Selection.Token]) -> Selection.UnaryOpNode | Selection.BinaryOpNode | Selection.FloatNumNode | Selection.IntNumNode | Selection.ColNameNode:
 
         ################################################################################################################
 
@@ -342,7 +346,7 @@ class Selection(object):
     ####################################################################################################################
 
     @staticmethod
-    def _parse_logical_and_expr(token_list: typing.List[Token]) -> typing.Union[UnaryOpNode, BinaryOpNode, FloatNumNode, IntNumNode, ColNameNode]:
+    def _parse_logical_and_expr(token_list: typing.List[Selection.Token]) -> Selection.UnaryOpNode | Selection.BinaryOpNode | Selection.FloatNumNode | Selection.IntNumNode | Selection.ColNameNode:
 
         ################################################################################################################
 
@@ -365,7 +369,7 @@ class Selection(object):
     ####################################################################################################################
 
     @staticmethod
-    def _parse_logical_or_expr(token_list: typing.List[Token]) -> typing.Union[UnaryOpNode, BinaryOpNode, FloatNumNode, IntNumNode, ColNameNode]:
+    def _parse_logical_or_expr(token_list: typing.List[Selection.Token]) -> Selection.UnaryOpNode | Selection.BinaryOpNode | Selection.FloatNumNode | Selection.IntNumNode | Selection.ColNameNode:
 
         ################################################################################################################
 
@@ -388,7 +392,7 @@ class Selection(object):
     ####################################################################################################################
 
     @staticmethod
-    def parse(expression: str) -> typing.Union[UnaryOpNode, BinaryOpNode, FloatNumNode, IntNumNode, ColNameNode]:
+    def parse(expression: str) -> Selection.UnaryOpNode | Selection.BinaryOpNode | Selection.FloatNumNode | Selection.IntNumNode | Selection.ColNameNode:
 
         """
         Evaluates the specified expression and returns the associated Abstract Syntax Tree (AST).
@@ -427,7 +431,7 @@ class Selection(object):
 
         Returns
         -------
-        typing.Union[UnaryOpNode, BinaryOpNode, FloatNumNode, IntNumNode, ColNameNode]
+        UnaryOpNode | BinaryOpNode | FloatNumNode | IntNumNode | ColNameNode
             The Abstract Syntax Tree (AST).
         """
 
@@ -472,7 +476,7 @@ class Selection(object):
     ####################################################################################################################
 
     @staticmethod
-    def _isfinite(x: typing.Union[np.ndarray, np.ma.MaskedArray]) -> np.ndarray:
+    def _isfinite(x: np.ndarray | np.ma.MaskedArray) -> np.ndarray:
 
         y = np.asarray(x)
 
@@ -489,7 +493,7 @@ class Selection(object):
     ####################################################################################################################
 
     @staticmethod
-    def _evaluate(node: typing.Union[UnaryOpNode, BinaryOpNode, FloatNumNode, IntNumNode, ColNameNode], table: typing.Union[np.ndarray, np.ma.MaskedArray], ignore_masked_columns: bool = False) -> typing.Union['MaskedColumn', np.ndarray, float]:
+    def _evaluate(node: Selection.UnaryOpNode | Selection.BinaryOpNode | Selection.FloatNumNode | Selection.IntNumNode | Selection.ColNameNode, table: np.ndarray | np.ma.MaskedArray, ignore_masked_columns: bool = False) -> Selection.MaskedColumn | np.ndarray | float:
 
         ################################################################################################################
         # UNARY OP                                                                                                     #
@@ -571,14 +575,14 @@ class Selection(object):
     ####################################################################################################################
 
     @staticmethod
-    def to_string(node: typing.Union[UnaryOpNode, BinaryOpNode, FloatNumNode, IntNumNode, ColNameNode], is_root: bool = True) -> str:
+    def to_string(node: Selection.UnaryOpNode | Selection.BinaryOpNode | Selection.FloatNumNode | Selection.IntNumNode | Selection.ColNameNode, is_root: bool = True) -> str:
 
         """
         Converts the specified Abstract Syntax Tree (AST) into the associated expression.
 
         Parameters
         ----------
-        node : typing.Union[UnaryOpNode, BinaryOpNode, FloatNumNode, IntNumNode, ColNameNode]
+        node : UnaryOpNode | BinaryOpNode | FloatNumNode | IntNumNode | ColNameNode
             An Abstract Syntax Tree node.
         is_root : bool, default: True
             Internal, don't use.
@@ -648,7 +652,7 @@ class Selection(object):
     ####################################################################################################################
 
     @staticmethod
-    def filter_table(expression: str, table: typing.Union[np.ndarray, np.ma.MaskedArray], ignore_masked_columns: bool = False) -> typing.Tuple[str, np.ndarray]:
+    def filter_table(expression: str, table: np.ndarray | np.ma.MaskedArray, ignore_masked_columns: bool = False) -> typing.Tuple[str, np.ndarray]:
 
         """
         Evaluates the specified expression and filters the table.
@@ -657,7 +661,7 @@ class Selection(object):
         ----------
         expression : str
             The expression to be evaluated.
-        table : typing.Union[np.ndarray, np.ma.MaskedArray]
+        table : np.ndarray | np.ma.MaskedArray
             The table to be filtered by the expression.
         ignore_masked_columns : bool, default: False
             Indicates whether to ignore the selection on masked columns.

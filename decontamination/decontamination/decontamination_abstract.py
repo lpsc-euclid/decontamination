@@ -6,6 +6,10 @@
 # license: CeCILL-C
 ########################################################################################################################
 
+from __future__ import annotations
+
+########################################################################################################################
+
 import tqdm
 import typing
 
@@ -30,7 +34,7 @@ class Decontamination_Abstract(object):
 
     ####################################################################################################################
 
-    def __init__(self, nside: int, footprint: typing.Union[np.ndarray, typing.Callable], coverage: typing.Union[np.ndarray, typing.Callable], footprint_systematics: typing.Union[np.ndarray, typing.Callable], galaxy_number_density: typing.Union[np.ndarray, typing.Callable]):
+    def __init__(self, nside: int, footprint: np.ndarray | typing.Callable, coverage: np.ndarray | typing.Callable, footprint_systematics: np.ndarray | typing.Callable, galaxy_number_density: np.ndarray | typing.Callable):
 
         ################################################################################################################
 
@@ -56,7 +60,7 @@ class Decontamination_Abstract(object):
     ####################################################################################################################
 
     @property
-    def footprint(self) -> typing.Union[np.ndarray, typing.Callable]:
+    def footprint(self) -> np.ndarray | typing.Callable:
 
         """Footprint."""
 
@@ -65,7 +69,7 @@ class Decontamination_Abstract(object):
     ####################################################################################################################
 
     @property
-    def coverage(self) -> typing.Union[np.ndarray, typing.Callable]:
+    def coverage(self) -> np.ndarray | typing.Callable:
 
         """Coverage."""
 
@@ -74,7 +78,7 @@ class Decontamination_Abstract(object):
     ####################################################################################################################
 
     @property
-    def footprint_systematics(self) -> typing.Union[np.ndarray, typing.Callable]:
+    def footprint_systematics(self) -> np.ndarray | typing.Callable:
 
         """Footprint systematics."""
 
@@ -83,7 +87,7 @@ class Decontamination_Abstract(object):
     ####################################################################################################################
 
     @property
-    def galaxy_number_density(self) -> typing.Union[np.ndarray, typing.Callable]:
+    def galaxy_number_density(self) -> np.ndarray | typing.Callable:
 
         """Galaxy number density."""
 
@@ -92,7 +96,7 @@ class Decontamination_Abstract(object):
     ####################################################################################################################
 
     @property
-    def corrected_galaxy_number_density(self) -> typing.Union[np.ndarray, typing.Callable]:
+    def corrected_galaxy_number_density(self) -> np.ndarray | typing.Callable:
 
         """Coverage-corrected galaxy number density."""
 

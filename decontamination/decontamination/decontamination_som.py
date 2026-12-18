@@ -6,6 +6,10 @@
 # license: CeCILL-C
 ########################################################################################################################
 
+from __future__ import annotations
+
+########################################################################################################################
+
 import typing
 
 import numpy as np
@@ -30,9 +34,9 @@ class Decontamination_SOM(decontamination_abstract.Decontamination_Abstract):
         HEALPix indices of the observed region (shape :math:`(N_\\mathrm{HEALPix\\,pixels},))`.
     coverage : np.ndarray
         Fraction of observed sky within the footprint (shape :math:`(N_\\mathrm{HEALPix\\,pixels},))`.
-    footprint_systematics : typing.Union[np.ndarray, typing.Callable]
+    footprint_systematics : np.ndarray | typing.Callable
         Dataset array (shape :math:`(N_\\mathrm{HEALPix\\,pixels},\\mathrm{dim}))` or generator builder of systematics within the footprint.
-    galaxy_number_density : typing.Union[np.ndarray, typing.Callable]
+    galaxy_number_density : np.ndarray | typing.Callable
         Dataset array (shape :math:`(N_\\mathrm{HEALPix\\,pixels},))` or generator builder of galaxy number density within the footprint.
     m : int
         Number of neuron rows.
@@ -42,7 +46,7 @@ class Decontamination_SOM(decontamination_abstract.Decontamination_Abstract):
         Dimensionality of the systematics.
     batch : bool
         Specifies whether to train in parallel (**True**) or iteratively (**False**).
-    dtype : typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]], default: **np.float32**
+    dtype : typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int], default: **np.float32**
         Neural network data type, either **np.float32** or **np.float64**.
     topology : str, default: **None** ≡ **'hexagonal'**
         Neural network topology, either **'square'** or **'hexagonal'**.
@@ -54,7 +58,7 @@ class Decontamination_SOM(decontamination_abstract.Decontamination_Abstract):
 
     ####################################################################################################################
 
-    def __init__(self, nside: int, footprint: np.ndarray, coverage: np.ndarray, footprint_systematics: typing.Union[np.ndarray, typing.Callable], galaxy_number_density: typing.Union[np.ndarray, typing.Callable], m: int, n: int, dim: int, batch: bool, dtype: typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]] = np.float32, topology: typing.Optional[str] = 'hexagonal', alpha: float = None, sigma: float = None):
+    def __init__(self, nside: int, footprint: np.ndarray, coverage: np.ndarray, footprint_systematics: np.ndarray | typing.Callable, galaxy_number_density: np.ndarray | typing.Callable, m: int, n: int, dim: int, batch: bool, dtype: typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int] = np.float32, topology: typing.Optional[str] = 'hexagonal', alpha: float = None, sigma: float = None):
 
         ################################################################################################################
         # DATASET                                                                                                      #
@@ -165,7 +169,7 @@ class Decontamination_SOM(decontamination_abstract.Decontamination_Abstract):
     ####################################################################################################################
 
     @property
-    def dtype(self) -> typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]]:
+    def dtype(self) -> typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int]:
 
         """Neural network data type."""
 

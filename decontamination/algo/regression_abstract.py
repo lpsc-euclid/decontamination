@@ -6,6 +6,10 @@
 # license: CeCILL-C
 ########################################################################################################################
 
+from __future__ import annotations
+
+########################################################################################################################
+
 import math
 import typing
 
@@ -25,7 +29,7 @@ class Regression_Abstract(object):
     ----------
     dim : int
         Dimensionality of the input data.
-    dtype : typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]], default: **np.float32**
+    dtype : typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int], default: **np.float32**
         Neural network data type, either **np.float32** or **np.float64**.
     """
 
@@ -33,7 +37,7 @@ class Regression_Abstract(object):
 
     ####################################################################################################################
 
-    def __init__(self, dim: int, dtype: typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]] = np.float32):
+    def __init__(self, dim: int, dtype: typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int] = np.float32):
 
         ################################################################################################################
 
@@ -62,7 +66,7 @@ class Regression_Abstract(object):
     ####################################################################################################################
 
     @property
-    def dtype(self) -> typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]]:
+    def dtype(self) -> typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int]:
 
         """Regression data type."""
 
@@ -97,7 +101,7 @@ class Regression_Abstract(object):
 
     ####################################################################################################################
 
-    def predict_generator(self, dataset: typing.Union[np.ndarray, typing.Callable]):
+    def predict_generator(self, dataset: np.ndarray | typing.Callable):
 
         generator_builder = dataset_to_generator_builder(dataset)
 

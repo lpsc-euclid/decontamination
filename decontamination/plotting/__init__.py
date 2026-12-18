@@ -6,6 +6,10 @@
 # license: CeCILL-C
 ########################################################################################################################
 
+from __future__ import annotations
+
+########################################################################################################################
+
 import typing
 
 import numpy as np
@@ -78,7 +82,7 @@ def get_bounding_box(nside: int, footprint: np.ndarray, nest: bool = True) -> ty
 
 ########################################################################################################################
 
-def get_full_sky(nside: int, fill_value, dtype: typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int, bool]] = np.float32, use_zarr: bool = True) -> np.ndarray:
+def get_full_sky(nside: int, fill_value, dtype: typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int | bool] = np.float32, use_zarr: bool = True) -> np.ndarray:
 
     """
     Returns an array representing the full sky for the given nside (will have :math:`12\\cdot\\mathrm{nside}^2` HEALPix pixels).
@@ -87,9 +91,9 @@ def get_full_sky(nside: int, fill_value, dtype: typing.Type[typing.Union[np.floa
     ----------
     nside : int
         The HEALPix nside parameter.
-    fill_value : typing.Union[np.float32, np.float64, float, np.int32, np.int64, int, bool]
+    fill_value : np.float32 | np.float64 | float | np.int32 | np.int64 | int | bool
         Fill value of the returned array.
-    dtype : typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int, bool]], default: **np.float32**
+    dtype : typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int | bool], default: **np.float32**
         The desired data-type for the array.
     use_zarr: bool, default: **True**
         If **True**, uses a Zarr array.
@@ -148,14 +152,14 @@ def catalog_to_number_density(nside: int, footprint: np.ndarray, full_sky: np.nd
 
 def _build_colorbar(
     ax: plt.Axes,
-    weights: typing.Union[np.ndarray, image.AxesImage],
+    weights: np.ndarray | image.AxesImage,
     norm: colors.Normalize,
     cmap: colors.Colormap,
     n_hist_bins: int = 100,
     show_histogram: bool = True,
     position: str = 'right',
-    size: typing.Optional[typing.Union[float, str]] = None,
-    pad: typing.Optional[typing.Union[float, str]] = None
+    size: typing.Optional[float | str] = None,
+    pad: typing.Optional[float | str] = None
 ) -> plt.colorbar:
 
     ####################################################################################################################

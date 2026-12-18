@@ -6,6 +6,10 @@
 # license: CeCILL-C
 ########################################################################################################################
 
+from __future__ import annotations
+
+########################################################################################################################
+
 import os
 import ast
 import sys
@@ -86,7 +90,7 @@ def get_gpu_warp_size() -> int:
 
 ########################################################################################################################
 
-def get_free_gpu_memory() -> typing.Union[int, float]:
+def get_free_gpu_memory() -> int | float:
 
     """
     Return the free GPU memory in bytes, zero without CUDA or infinity in the simulator.
@@ -132,16 +136,16 @@ def device_array_from(array: np.ndarray) -> 'DeviceArray':
 
 ########################################################################################################################
 
-def device_array_empty(shape: typing.Union[tuple, int], dtype: typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]] = np.float32) -> 'DeviceArray':
+def device_array_empty(shape: tuple | int, dtype: typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int] = np.float32) -> 'DeviceArray':
 
     """
     New device array (see :class:`DeviceArray`), not initialized. Similar to `numpy.empty()`.
 
     Parameters
     ----------
-    shape : typing.Union[tuple, int]
+    shape : tuple | int
         Desired shape for the new array.
-    dtype : typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]]
+    dtype : typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int]
         Desired data-type for the new array.
     """
 
@@ -149,16 +153,16 @@ def device_array_empty(shape: typing.Union[tuple, int], dtype: typing.Type[typin
 
 ########################################################################################################################
 
-def device_array_zeros(shape: typing.Union[tuple, int], dtype: typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]] = np.float32) -> 'DeviceArray':
+def device_array_zeros(shape: tuple | int, dtype: typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int] = np.float32) -> 'DeviceArray':
 
     """
     New device array (see :class:`DeviceArray`), filled with **0**. Similar to `numpy.zeros()`.
 
     Parameters
     ----------
-    shape : typing.Union[tuple, int]
+    shape : tuple | int
         Desired shape for the new array.
-    dtype : typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]]
+    dtype : typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int]
         Desired data-type for the new array.
     """
 
@@ -166,18 +170,18 @@ def device_array_zeros(shape: typing.Union[tuple, int], dtype: typing.Type[typin
 
 ########################################################################################################################
 
-def device_array_full(shape: typing.Union[tuple, int], value: typing.Union[int, float], dtype: typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]] = np.float32) -> 'DeviceArray':
+def device_array_full(shape: tuple | int, value: int | float, dtype: typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int] = np.float32) -> 'DeviceArray':
 
     """
     New device array (see :class:`DeviceArray`), filled with **value**. Similar to `numpy.full()`.
 
     Parameters
     ----------
-    shape : typing.Union[tuple, int]
+    shape : tuple | int
         Desired shape for the new array.
-    value : typing.Union[int, float]
+    value : int | float
         Desired value for the new array.
-    dtype : typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]]
+    dtype : typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int]
         Desired data-type for the new array.
     """
 
@@ -195,17 +199,17 @@ class DeviceArray(object):
 
     Parameters
     ----------
-    shape : typing.Union[tuple, int]
+    shape : tuple | int
         Desired shape for the new array.
-    dtype : typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]]
+    dtype : typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int]
         Desired data-type for the new array.
-    content : typing.Union[int, float, np.ndarray], default: **None**
+    content : int | float | np.ndarray, default: **None**
         Optional initial value or NumPy array.
     """
 
     ####################################################################################################################
 
-    def __init__(self, shape: typing.Union[tuple, int], dtype: typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]] = np.float32, content: typing.Optional[typing.Union[int, float, np.ndarray]] = None):
+    def __init__(self, shape: tuple | int, dtype: typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int] = np.float32, content: typing.Optional[int | float | np.ndarray] = None):
 
         self._shape = shape
         self._dtype = dtype
@@ -584,7 +588,7 @@ class jit(object):
 
     # noinspection PyUnusedLocal,PyTypeChecker
     @staticmethod
-    def grid(ndim: int) -> typing.Union[tuple, int]:
+    def grid(ndim: int) -> tuple | int:
 
         """
         Return the absolute position of the current thread in the entire grid of blocks. Use on GPU only.
@@ -600,16 +604,16 @@ class jit(object):
     ####################################################################################################################
 
     @staticmethod
-    def local_empty(shape: typing.Union[tuple, int], dtype: typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]] = np.float32) -> np.ndarray:
+    def local_empty(shape: tuple | int, dtype: typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int] = np.float32) -> np.ndarray:
 
         """
         Allocate an empty device ndarray in the local memory. Similar to `numpy.empty()` on CPU.
 
         Parameters
         ----------
-        shape : typing.Union[tuple, int]
+        shape : tuple | int
             Desired shape for the new array.
-        dtype : typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]]
+        dtype : typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int]
             Desired data-type for the new array.
         """
 
@@ -618,16 +622,16 @@ class jit(object):
     ####################################################################################################################
 
     @staticmethod
-    def shared_empty(shape: typing.Union[tuple, int], dtype: typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]] = np.float32) -> np.ndarray:
+    def shared_empty(shape: tuple | int, dtype: typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int] = np.float32) -> np.ndarray:
 
         """
         Allocate an empty device ndarray in the shared memory. Similar to `numpy.empty()` on CPU.
 
         Parameters
         ----------
-        shape : typing.Union[tuple, int]
+        shape : tuple | int
             Desired shape for the new array.
-        dtype : typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]]
+        dtype : typing.Type[np.float32 | np.float64 | float | np.int32 | np.int64 | int]
             Desired data-type for the new array.
         """
 

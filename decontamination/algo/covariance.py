@@ -6,6 +6,10 @@
 # license: CeCILL-C
 ########################################################################################################################
 
+from __future__ import annotations
+
+########################################################################################################################
+
 import gc
 import tqdm
 import typing
@@ -121,7 +125,7 @@ class Covariance(object):
     ####################################################################################################################
 
     @staticmethod
-    def compute(dim: int, dataset: typing.Union[np.ndarray, typing.Callable], dataset_weights: typing.Optional[typing.Union[np.ndarray, typing.Callable]] = None, ddof: int = 1, show_progress_bar: bool = False):
+    def compute(dim: int, dataset: np.ndarray | typing.Callable, dataset_weights: typing.Optional[np.ndarray | typing.Callable] = None, ddof: int = 1, show_progress_bar: bool = False):
 
         """
         Computes the covariance matrix of the given dataset using Welford's algorithm.
@@ -130,9 +134,9 @@ class Covariance(object):
         ----------
         dim : int
             Dimensionality of the input data.
-        dataset : typing.Union[np.ndarray, typing.Callable]
+        dataset : np.ndarray | typing.Callable
             Dataset array of shape :math:`(N_\\mathrm{samples},\\mathrm{dim})` or generator builder.
-        dataset_weights : typing.Union[np.ndarray, typing.Callable], default: **None**
+        dataset_weights : np.ndarray | typing.Callable, default: **None**
             Dataset weight array of shape :math:`(N_\\mathrm{samples},)` or generator builder.
         ddof : int, default: **1**
             Delta degrees of freedom. Controls the bias of the estimate; normalization is :math:`N-\\mathrm{ddof}`.

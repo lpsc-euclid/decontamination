@@ -16,7 +16,7 @@ import healpy as hp
 
 from . import correlation_abstract
 
-from .. import jit, algo, device_array_zeros, get_max_gpu_threads
+from .. import jit, algo, device_array_from, device_array_zeros
 
 ########################################################################################################################
 
@@ -162,8 +162,6 @@ class Correlation_ScalarAlt(correlation_abstract.Correlation_Abstract):
 
         chunk_size = max(1, data1.shape[0] // n_chunks)
 
-        threads_per_blocks = min(256, get_max_gpu_threads())
-
         ################################################################################################################
         # ONE HISTOGRAM PER PARTITION, WITH AT MOST 2^20 EXTRA ELEMENTS PER QUANTITY                                   #
         ################################################################################################################
@@ -176,22 +174,33 @@ class Correlation_ScalarAlt(correlation_abstract.Correlation_Abstract):
         device_logr = device_array_zeros(shape = (self.n_bins, n_parts), dtype = np.float64)
         device_h = device_array_zeros(shape = (self.n_bins, n_parts), dtype = np.float64)
 
+        ################################################################################################################
+
+        device_lon = device_array_from(self._lon)
+        device_sin_lat = device_array_from(self._sin_lat)
+        device_cos_lat = device_array_from(self._cos_lat)
+
+        device_data2 = device_array_from(data2)
+        device_weights2 = device_array_from(data2_weights)
+
+        ################################################################################################################
+
         for start, stop in tqdm.tqdm(algo.batch_iterator(data1.shape[0], chunk_size), total = n_chunks):
 
-            compute_2pcf_step1[enable_gpu, threads_per_blocks, n_parts](
+            compute_2pcf_step1[enable_gpu, None, n_parts](
                 device_w,
                 device_logr,
                 device_h,
-                self._lon[start: stop],
-                self._lon,
-                self._sin_lat[start: stop],
-                self._sin_lat,
-                self._cos_lat[start: stop],
-                self._cos_lat,
-                data1[start: stop],
-                data2,
-                data1_weight[start: stop],
-                data2_weights,
+                device_array_from(self._lon[start: stop]),
+                device_lon,
+                device_array_from(self._sin_lat[start: stop]),
+                device_sin_lat,
+                device_array_from(self._cos_lat[start: stop]),
+                device_cos_lat,
+                device_array_from(data1[start: stop]),
+                device_data2,
+                device_array_from(data1_weight[start: stop]),
+                device_weights2,
                 self._min_sep_rad,
                 self._max_sep_rad,
                 self._log_min_sep,

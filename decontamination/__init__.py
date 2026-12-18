@@ -20,7 +20,7 @@ from .logging import logger
 
 from .jit import CPU_OPTIMIZATION_AVAILABLE, GPU_OPTIMIZATION_AVAILABLE, jit
 
-from .jit import get_max_cpu_cores, get_max_gpu_threads, get_num_cpu_threads, set_num_cpu_threads
+from .jit import get_max_cpu_cores, get_max_gpu_threads, get_gpu_warp_size, get_free_gpu_memory, get_num_cpu_threads, set_num_cpu_threads
 
 from .jit import DeviceArray, device_array_from, device_array_empty, device_array_zeros, device_array_full
 
@@ -125,7 +125,7 @@ def array_to_string(arr):
 __all__ = [
     'logger',
     'CPU_OPTIMIZATION_AVAILABLE', 'GPU_OPTIMIZATION_AVAILABLE', 'jit',
-    'get_max_cpu_cores', 'get_max_gpu_threads', 'get_num_cpu_threads', 'set_num_cpu_threads',
+    'get_max_cpu_cores', 'get_max_gpu_threads', 'get_gpu_warp_size', 'get_free_gpu_memory', 'get_num_cpu_threads', 'set_num_cpu_threads',
     'DeviceArray', 'device_array_from', 'device_array_empty', 'device_array_zeros', 'device_array_full',
     'nside2npix', 'npix2nside', 'nside2pixarea', 'nside2resol', 'xyf2nest', 'nest2xyf', 'ang2pix', 'pix2global', 'randang',
     'ud_grade', 'order_index_to_nuniq', 'nuniq_to_order_index', 'moc_to_healpix', 'wmoc_to_healpix',

@@ -7,11 +7,12 @@
 ########################################################################################################################
 
 import os
-import re
+import ast
 import sys
-import math
 import typing
 import inspect
+import operator
+import textwrap
 
 import numpy as np
 import numba as nb
@@ -19,6 +20,7 @@ import numba.cuda as cu
 
 from collections.abc import Sequence
 
+from . import gpu_utils
 from . import processor
 from ..logging import logger
 
@@ -58,7 +60,39 @@ def get_max_gpu_threads() -> int:
     Returns the maximum number of threads per GPU block.
     """
 
-    return cu.get_current_device().MAX_THREADS_PER_BLOCK if GPU_OPTIMIZATION_AVAILABLE else 0
+    if not GPU_OPTIMIZATION_AVAILABLE:
+
+        return 0
+
+    device = gpu_utils.current_gpu_device()
+
+    return device.MAX_THREADS_PER_BLOCK if device is not None else 256
+
+########################################################################################################################
+
+def get_gpu_warp_size() -> int:
+
+    """
+    Return the GPU warp size, or zero when CUDA is unavailable.
+    """
+
+    if not GPU_OPTIMIZATION_AVAILABLE:
+
+        return 0
+
+    device = gpu_utils.current_gpu_device()
+
+    return device.WARP_SIZE if device is not None else 32
+
+########################################################################################################################
+
+def get_free_gpu_memory() -> typing.Union[int, float]:
+
+    """
+    Return the free GPU memory in bytes, zero without CUDA or infinity in the simulator.
+    """
+
+    return cu.current_context().get_memory_info().free if GPU_OPTIMIZATION_AVAILABLE else 0
 
 ########################################################################################################################
 
@@ -82,20 +116,11 @@ def set_num_cpu_threads(n_threads: int) -> None:
 
 ########################################################################################################################
 
-def nb_to_device(ndarray: np.ndarray) -> np.ndarray:
-
-    """
-    :private:
-    """
-
-    return ndarray
-
-########################################################################################################################
-
 def device_array_from(array: np.ndarray) -> 'DeviceArray':
 
     """
-    New device array (see :class:`DeviceArray`), initialized from a Numpy ndarray.
+    New device array (see :class:`DeviceArray`), initialized from a NumPy array.
+    The input is shared on CPU and copied once on first use on GPU.
 
     Parameters
     ----------
@@ -164,6 +189,7 @@ class DeviceArray(object):
 
     """
     Device array to be used when calling a CPU/GPU kernel.
+    Once allocated, the array can only be reused on the same backend.
 
     Prefer using primitives :class:`device_array_from`, :class:`device_array_empty`, :class:`device_array_zeros`, :class:`device_array_full` to instantiate a device array.
 
@@ -174,7 +200,7 @@ class DeviceArray(object):
     dtype : typing.Type[typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]]
         Desired data-type for the new array.
     content : typing.Union[int, float, np.ndarray], default: **None**
-        Optional content, integer, floating ot Numpy ndarray.
+        Optional initial value or NumPy array.
     """
 
     ####################################################################################################################
@@ -187,6 +213,7 @@ class DeviceArray(object):
         self._content = content
 
         self._instance = None
+        self._is_gpu = None
 
     ####################################################################################################################
 
@@ -218,6 +245,10 @@ class DeviceArray(object):
 
         if self._instance is not None:
 
+            if self._is_gpu != is_gpu:
+
+                raise RuntimeError('Device array is already allocated on a different device')
+
             return self._instance
 
         ################################################################################################################
@@ -230,14 +261,15 @@ class DeviceArray(object):
 
             if isinstance(self._content, np.ndarray):
 
-                self._instance = cu.to_device(self._content)
+                self._instance = gpu_utils.to_device(self._content)
+
+            elif isinstance(self._content, int) and self._content == 0:
+
+                self._instance = cu.to_device(np.zeros(self._shape, dtype = self._dtype))
 
             elif self._content is not None:
 
-                if abs(float(self._content)) < 1.0e-10:
-                    self._instance = cu.to_device(np.zeros(self._shape, dtype = self._dtype))
-                else:
-                    self._instance = cu.to_device(np.full(self._shape, self._content, dtype = self._dtype))
+                self._instance = cu.to_device(np.full(self._shape, self._content, dtype = self._dtype))
 
             else:
 
@@ -255,12 +287,13 @@ class DeviceArray(object):
 
                 self._instance = nb_to_device(self._content)
 
+            elif isinstance(self._content, int) and self._content == 0:
+
+                self._instance = np.zeros(self._shape, dtype = self._dtype)
+
             elif self._content is not None:
 
-                if abs(float(self._content)) < 1.0e-10:
-                    self._instance = np.zeros(self._shape, dtype = self._dtype)
-                else:
-                    self._instance = np.full(self._shape, self._content, dtype = self._dtype)
+                self._instance = np.full(self._shape, self._content, dtype = self._dtype)
 
             else:
 
@@ -268,6 +301,7 @@ class DeviceArray(object):
 
         ################################################################################################################
 
+        self._is_gpu = is_gpu
         return self._instance
 
     ####################################################################################################################
@@ -275,7 +309,7 @@ class DeviceArray(object):
     def copy_to_host(self) -> np.ndarray:
 
         """
-        Create a new Numpy ndarray from the underlying device ndarray.
+        Return the shared NumPy array on CPU or a copy of the GPU array.
         """
 
         ################################################################################################################
@@ -286,7 +320,7 @@ class DeviceArray(object):
 
         ################################################################################################################
 
-        if cu.is_cuda_array(self._instance):
+        if self._is_gpu:
 
             return self._instance.copy_to_host()
 
@@ -296,37 +330,69 @@ class DeviceArray(object):
 
 ########################################################################################################################
 
+def nb_to_device(ndarray: np.ndarray) -> np.ndarray:
+
+    """
+    :private:
+    """
+
+    return ndarray
+
+########################################################################################################################
+
+def get_device_copy(array, copies):
+
+    """:private:
+
+    Copy a NumPy array to the GPU, reusing the copy stored in `copies`.
+
+    The dictionary maps each input array's identity to its host and GPU arrays.
+    """
+
+    array_id = id(array)
+
+    if array_id not in copies:
+
+        if array.flags.writeable and any(host.flags.writeable and np.shares_memory(host, array) for host, _ in copies.values()):
+
+            raise ValueError('Overlapping writable GPU arguments must use the same array')
+
+        copies[array_id] = (array, gpu_utils.to_device(array))
+
+    return copies[array_id][1]
+
+########################################################################################################################
+
 # noinspection PyUnusedLocal
 def dont_call(*args, **kwargs):
 
-    raise RuntimeError('D\'ont call me')
+    raise RuntimeError('This function cannot be called directly')
 
 ########################################################################################################################
 
 class Kernel:
 
+    """
+    Run a kernel on CPU or GPU with one to three dimensions.
+
+    Each writable NumPy argument is copied back after a GPU launch. Use a
+    :class:`DeviceArray` to keep data on the GPU between launches. Repeated
+    arguments share one copy. Distinct writable views must not overlap.
+    """
+
     ####################################################################################################################
 
-    DEFAULT_THREADS_PER_BLOCK = get_max_gpu_threads()
+    DEFAULT_THREADS_PER_BLOCK = 256
 
     ####################################################################################################################
 
     def __init__(self, cpu_func: typing.Callable, gpu_func: typing.Callable, fastmath: bool, parallel: bool):
 
+        self._signature = inspect.signature(cpu_func)
+
         self.cpu_func = nb.njit(cpu_func, fastmath = fastmath, parallel = parallel) if CPU_OPTIMIZATION_AVAILABLE else cpu_func
 
         self.gpu_func = cu.jit(gpu_func, device = False) if GPU_OPTIMIZATION_AVAILABLE else dont_call
-
-    ####################################################################################################################
-
-    @classmethod
-    def _number_of_blocks(cls, s, t):
-
-        if t is None or t <= 0:
-
-            t = cls.DEFAULT_THREADS_PER_BLOCK
-
-        return math.ceil(s / t) if s > 0 and t > 0 else 0
 
     ####################################################################################################################
 
@@ -340,38 +406,74 @@ class Kernel:
 
         ################################################################################################################
 
-        threads_per_blocks = list(kernel_params[1]) if isinstance(kernel_params[1], Sequence) else [kernel_params[1]]
+        use_gpu, threads_per_blocks, data_sizes = kernel_params
 
-        data_sizes = list(kernel_params[2]) if isinstance(kernel_params[2], Sequence) else [kernel_params[2]]
+        threads_per_blocks = list(threads_per_blocks) if isinstance(threads_per_blocks, Sequence) else [threads_per_blocks]
+
+        data_sizes = list(data_sizes) if isinstance(data_sizes, Sequence) else [data_sizes]
 
         ################################################################################################################
 
-        dim = len(threads_per_blocks)
+        if len(data_sizes) not in (1, 2, 3) or len(threads_per_blocks) != len(data_sizes):
 
-        for i in range(dim):
+            raise ValueError('Kernel dimensions and data sizes must match and have one to three dimensions')
 
-            if threads_per_blocks[i] is None or threads_per_blocks[i] == 0:
+        threads_per_blocks = [operator.index(t) if t is not None else 0 for t in threads_per_blocks]
 
-                threads_per_blocks[i] = Kernel.DEFAULT_THREADS_PER_BLOCK // dim
+        data_sizes = [operator.index(s) for s in data_sizes]
+
+        if min(data_sizes) < 0 or min(threads_per_blocks) < 0:
+
+            raise ValueError('Data sizes and block dimensions must be non-negative')
 
         ################################################################################################################
 
         def wrapper(*args, **kwargs):
 
+            if kwargs:
+
+                arguments = self._signature.bind(*args, **kwargs)
+
+                arguments.apply_defaults()
+
+                args = arguments.args
+
+                kwargs = arguments.kwargs
+
+            ############################################################################################################
+
+            is_gpu = use_gpu and GPU_OPTIMIZATION_AVAILABLE
+
+            if 0 in data_sizes:
+
+                for arg in args:
+
+                    if isinstance(arg, DeviceArray):
+
+                        arg._instantiate(is_gpu)
+
+                return None
+
+            ############################################################################################################
+
             new_args = []
 
-            if kernel_params[0] and GPU_OPTIMIZATION_AVAILABLE:
+            if is_gpu:
 
                 ########################################################################################################
                 # RUN GPU KERNEL                                                                                       #
                 ########################################################################################################
 
+                if kwargs:
+
+                    raise TypeError('CUDA kernels do not support keyword-only arguments')
+
+                copies = {}
+
                 for arg in args:
 
                     if isinstance(arg, np.ndarray):
-                        if not (arg.flags.c_contiguous or arg.flags.f_contiguous):
-                            arg = np.ascontiguousarray(arg)
-                        new_args.append(cu.to_device(arg))
+                        new_args.append(get_device_copy(arg, copies))
                     elif isinstance(arg, DeviceArray):
                         # noinspection PyProtectedMember
                         new_args.append(arg._instantiate(True))
@@ -380,13 +482,33 @@ class Kernel:
 
                 ########################################################################################################
 
-                return self.gpu_func[tuple(self._number_of_blocks(s, t) for s, t in zip(data_sizes, threads_per_blocks)), tuple(threads_per_blocks)](*new_args, **kwargs)
+                gpu_func, block = gpu_utils.configure_kernel(self.gpu_func, new_args, threads_per_blocks, gpu_utils.current_gpu_device(), self.DEFAULT_THREADS_PER_BLOCK)
+
+                grid = tuple((s + t - 1) // t for s, t in zip(data_sizes, block))
+
+                result = gpu_func[grid, block](*new_args)
 
                 ########################################################################################################
 
+                for host, device in copies.values():
+
+                    if host.flags.writeable:
+
+                        if host.flags.c_contiguous or host.flags.f_contiguous:
+
+                            device.copy_to_host(host)
+
+                        else:
+
+                            host[...] = device.copy_to_host()
+
+                ########################################################################################################
+
+                return result
+
             else:
 
-                if kernel_params[0]:
+                if use_gpu:
 
                     logger.info('Will emulate a GPU kernel...', file = sys.stderr, flush = True)
 
@@ -434,6 +556,21 @@ class jit(object):
 
     ####################################################################################################################
 
+    prange = nb.prange
+
+    ####################################################################################################################
+
+    @property
+    def is_cpu(self) -> bool:
+
+        """
+        Indicates whether the current function is running on CPU.
+        """
+
+        return True
+
+    ####################################################################################################################
+
     @property
     def is_gpu(self) -> bool:
 
@@ -476,7 +613,7 @@ class jit(object):
             Desired data-type for the new array.
         """
 
-        return numpy.empty(shape, dtype = dtype)
+        return np.empty(shape, dtype = dtype)
 
     ####################################################################################################################
 
@@ -509,16 +646,6 @@ class jit(object):
 
     ####################################################################################################################
 
-    _METHOD_RE = re.compile('def[^(]+(\\(.*)', flags = re.DOTALL)
-
-    ####################################################################################################################
-
-    _CPU_PREPROCESSOR = processor.Preprocessor(is_numba = CPU_OPTIMIZATION_AVAILABLE, is_gpu = False)
-
-    _GPU_PREPROCESSOR = processor.Preprocessor(is_numba = GPU_OPTIMIZATION_AVAILABLE, is_gpu = True)
-
-    ####################################################################################################################
-
     def __init__(self, kernel: bool = False, inline: bool = False, fastmath: bool = False, parallel: bool = False):
 
         self._kernel = kernel
@@ -544,20 +671,22 @@ class jit(object):
     @classmethod
     def _inject_cpu_funct(cls, orig_funct: typing.Callable, new_funct: typing.Callable) -> None:
 
-        name = orig_funct.__name__.replace('_xpu', '_cpu')
+        name = orig_funct.__name__[: -4] + '_cpu'
 
         if name in globals():
 
             raise RuntimeError(f'Function {name} already declared')
 
         globals()[name] = new_funct
+
+        orig_funct.__globals__.setdefault(name, new_funct)
 
     ####################################################################################################################
 
     @classmethod
     def _inject_gpu_funct(cls, orig_funct: typing.Callable, new_funct: typing.Callable) -> None:
 
-        name = orig_funct.__name__.replace('_xpu', '_gpu')
+        name = orig_funct.__name__[: -4] + '_gpu'
 
         if name in globals():
 
@@ -565,13 +694,53 @@ class jit(object):
 
         globals()[name] = new_funct
 
+        orig_funct.__globals__.setdefault(name, new_funct)
+
     ####################################################################################################################
 
-    def __call__(self, funct: typing.Callable):
+    @classmethod
+    def _compile_funct(cls, funct: typing.Callable, source: str, lineno: int, is_gpu: bool) -> typing.Callable:
+
+        namespace = funct.__globals__
+
+        jit_names = [name for name, value in namespace.items() if value is cls]
+
+        package = sys.modules[__package__.split('.')[0]]
+
+        module_names = [name for name, value in namespace.items() if value is package or value is sys.modules[__name__]]
+
+        ################################################################################################################
+
+        preprocessor = processor.Preprocessor(
+            is_numba = GPU_OPTIMIZATION_AVAILABLE if is_gpu else CPU_OPTIMIZATION_AVAILABLE,
+            is_gpu = is_gpu,
+            jit_names = jit_names,
+            module_names = module_names
+        )
+
+        tree = preprocessor.transform(source)
+
+        name = cls._get_unique_function_name()
+
+        tree.body[0].name = name
+
+        tree.body[0].decorator_list = []
+
+        ast.increment_lineno(tree, lineno - 1)
+
+        ################################################################################################################
+
+        exec(compile(tree, funct.__code__.co_filename, 'exec'), namespace)
+
+        return namespace[name]
+
+    ####################################################################################################################
+
+    def __call__(self, funct: typing.Callable) -> typing.Any:
 
         if not self._kernel and not funct.__name__.endswith('_xpu'):
 
-            raise RuntimeError(f'Function `{funct.__name__}` name must ends with `_xpu`')
+            raise RuntimeError(f'Function `{funct.__name__}` name must end with `_xpu`')
 
         ################################################################################################################
         # FRAME                                                                                                        #
@@ -587,39 +756,25 @@ class jit(object):
         # SOURCE CODE                                                                                                  #
         ################################################################################################################
 
-        code_raw = jit._METHOD_RE.search(inspect.getsource(funct)).group(1)
+        lines, lineno = inspect.getsourcelines(funct)
+
+        source = textwrap.dedent(''.join(lines))
 
         ################################################################################################################
-        # NUMBA ON GPU                                                                                                 #
+        # NUMBA ON CPU                                                                                                 #
         ################################################################################################################
 
-        name_cpu = jit._get_unique_function_name()
-
-        code_cpu = jit._CPU_PREPROCESSOR.process(f'def {name_cpu} {code_raw}')
-
-        ################################################################################################################
-
-        exec(code_cpu, funct.__globals__)
-
-        funct_cpu = eval(name_cpu, funct.__globals__)
+        funct_cpu = jit._compile_funct(funct, source, lineno, is_gpu = False)
 
         if not self._kernel:
 
             jit._inject_cpu_funct(funct, nb.njit(funct_cpu, inline = 'always' if self._inline else 'never', fastmath = self._fastmath, parallel = self._parallel) if CPU_OPTIMIZATION_AVAILABLE else funct_cpu)
 
         ################################################################################################################
-        # NUMBA ON CPU                                                                                                 #
+        # NUMBA ON GPU                                                                                                 #
         ################################################################################################################
 
-        name_gpu = jit._get_unique_function_name()
-
-        code_gpu = jit._GPU_PREPROCESSOR.process(f'def {name_gpu} {code_raw}')
-
-        ################################################################################################################
-
-        exec(code_gpu, funct.__globals__)
-
-        funct_gpu = eval(name_gpu, funct.__globals__)
+        funct_gpu = jit._compile_funct(funct, source, lineno, is_gpu = True) if GPU_OPTIMIZATION_AVAILABLE else dont_call
 
         if not self._kernel:
 

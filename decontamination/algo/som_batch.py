@@ -144,7 +144,7 @@ class SOM_Batch(som_abstract.SOM_Abstract):
 
     ####################################################################################################################
 
-    def _train_step(self, numerator: DeviceArray, denominator: DeviceArray, vectors: np.ndarray, density: typing.Optional[np.ndarray], cur_epoch: typing.Optional[int], cur_vector: int, enable_gpu: bool, threads_per_blocks: typing.Optional[int]) -> None:
+    def _train_step(self, numerator: DeviceArray, denominator: DeviceArray, weights: DeviceArray, topography: DeviceArray, vectors: np.ndarray, density: typing.Optional[np.ndarray], cur_epoch: typing.Optional[int], cur_vector: int, enable_gpu: bool, threads_per_blocks: typing.Optional[int]) -> None:
 
         count = vectors.shape[0]
 
@@ -169,7 +169,7 @@ class SOM_Batch(som_abstract.SOM_Abstract):
         SOM_Batch._train_step1_kernel[enable_gpu, threads_per_blocks, count](
             winners,
             inv_2sigma2,
-            self._weights,
+            weights,
             vectors_device,
             density_device,
             cur_epoch if cur_epoch is not None else cur_vector,
@@ -188,7 +188,7 @@ class SOM_Batch(som_abstract.SOM_Abstract):
         SOM_Batch._train_step2_kernel[enable_gpu, threads_per_blocks, mn * n_parts](
             numerator,
             denominator,
-            self._topography,
+            topography,
             vectors_device,
             density_device,
             winners,
@@ -308,7 +308,7 @@ class SOM_Batch(som_abstract.SOM_Abstract):
             Specifies whether to display a progress bar.
         enable_gpu : bool, default: **True**
             If available, run on GPU rather than CPU.
-        threads_per_blocks : int, default: **None** ≡ maximum
+        threads_per_blocks : int, default: **None** ≡ automatic
             Number of GPU threads per blocks.
         """
 
@@ -323,6 +323,8 @@ class SOM_Batch(som_abstract.SOM_Abstract):
         self._n_epochs = n_epochs
 
         self._n_vectors = n_vectors
+
+        topography = device_array_from(self._topography)
 
         if not (n_epochs is None) and (n_vectors is None):
 
@@ -344,6 +346,8 @@ class SOM_Batch(som_abstract.SOM_Abstract):
 
                 cur_vector = 0
 
+                weights = device_array_from(self._weights)
+
                 numerator, denominator = self._new_accumulators()
 
                 ########################################################################################################
@@ -353,6 +357,8 @@ class SOM_Batch(som_abstract.SOM_Abstract):
                     self._train_step(
                         numerator,
                         denominator,
+                        weights,
+                        topography,
                         vectors_chunk,
                         weight_chunk,
                         cur_epoch,
@@ -402,6 +408,8 @@ class SOM_Batch(som_abstract.SOM_Abstract):
 
             ############################################################################################################
 
+            weights = device_array_from(self._weights)
+
             numerator, denominator = self._new_accumulators()
 
             ############################################################################################################
@@ -419,6 +427,8 @@ class SOM_Batch(som_abstract.SOM_Abstract):
                 self._train_step(
                     numerator,
                     denominator,
+                    weights,
+                    topography,
                     vectors_chunk[0: count],
                     weight_chunk[0: count] if weight_chunk is not None else None,
                     None,

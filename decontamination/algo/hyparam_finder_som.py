@@ -37,7 +37,7 @@ class HypParamFinder_SOM(object):
         Specifies whether to display a progress bar.
     enable_gpu : bool, default: **True**
         If available, run on GPU rather than CPU.
-    threads_per_blocks : int, default: **None** ≡ maximum
+    threads_per_blocks : int, default: **None** ≡ automatic
         Number of GPU threads per blocks.
     """
 

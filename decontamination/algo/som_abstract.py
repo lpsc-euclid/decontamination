@@ -13,7 +13,7 @@ import typing
 import numpy as np
 import numba as nb
 
-from .. import jit, device_array_empty
+from .. import jit, DeviceArray, device_array_from, device_array_empty
 
 from . import batch_iterator, square_distance_xpu, dataset_to_generator_builder
 
@@ -577,7 +577,7 @@ class SOM_Abstract(object):
             Specifies whether to display a progress bar.
         enable_gpu : bool, default: **True**
             If available, run on GPU rather than CPU.
-        threads_per_blocks : int, default: **None** ≡ maximum
+        threads_per_blocks : int, default: **None** ≡ automatic
             Number of GPU threads per blocks.
         """
 
@@ -586,6 +586,10 @@ class SOM_Abstract(object):
             return np.nan, np.nan
 
         ################################################################################################################
+
+        weights = device_array_from(self._weights)
+
+        topography = device_array_from(self._topography)
 
         out = np.zeros(3, dtype = np.float64)
 
@@ -601,10 +605,10 @@ class SOM_Abstract(object):
 
             _compute_errors_kernel[enable_gpu, threads_per_blocks, count](
                 result,
-                self._weights,
-                self._topography,
-                vectors.astype(self._dtype, copy = False),
-                density.astype(np.float64, copy = False) if density is not None else np.ones(count, dtype = np.float64),
+                weights,
+                topography,
+                device_array_from(vectors.astype(self._dtype, copy = False)),
+                device_array_from(density.astype(np.float64, copy = False) if density is not None else np.ones(count, dtype = np.float64)),
                 2.0 if self._topology == 'square' else 1.0,
                 self._m * self._n
             )
@@ -634,13 +638,15 @@ class SOM_Abstract(object):
             Specifies whether to display a progress bar.
         enable_gpu : bool, default: **True**
             If available, run on GPU rather than CPU.
-        threads_per_blocks : int, default: **None** ≡ maximum
+        threads_per_blocks : int, default: **None** ≡ automatic
             Number of GPU threads per blocks.
         """
 
         ################################################################################################################
 
         mn = self._m * self._n
+
+        weights = device_array_from(self._weights)
 
         result = np.zeros(mn, dtype = np.float64)
 
@@ -663,7 +669,7 @@ class SOM_Abstract(object):
 
             if vectors.shape[0] > 0:
 
-                winners = self.get_winners(vectors, enable_gpu = enable_gpu, threads_per_blocks = threads_per_blocks)
+                winners = self._get_winners(weights, vectors, enable_gpu, threads_per_blocks)
 
                 result += np.bincount(winners, weights = density, minlength = mn)
 
@@ -684,7 +690,7 @@ class SOM_Abstract(object):
             Dataset array of shape :math:`(N_\\mathrm{samples},\\mathrm{dim})`.
         enable_gpu : bool, default: **True**
             If available, run on GPU rather than CPU.
-        threads_per_blocks : int, default: **None** ≡ maximum
+        threads_per_blocks : int, default: **None** ≡ automatic
             Number of GPU threads per blocks.
         """
 
@@ -700,11 +706,19 @@ class SOM_Abstract(object):
 
         ################################################################################################################
 
+        return self._get_winners(device_array_from(self._weights), dataset, enable_gpu, threads_per_blocks)
+
+    ####################################################################################################################
+
+    def _get_winners(self, weights: DeviceArray, dataset: np.ndarray, enable_gpu: bool, threads_per_blocks: typing.Optional[int]) -> np.ndarray:
+
+        vectors = device_array_from(dataset.astype(self._dtype, copy = False))
+
         result = device_array_empty(dataset.shape[0], dtype = np.int32)
 
         ################################################################################################################
 
-        _find_bmus_kernel[enable_gpu, threads_per_blocks, dataset.shape[0]](result, self._weights, dataset.astype(self._dtype), self._m * self._n)
+        _find_bmus_kernel[enable_gpu, threads_per_blocks, dataset.shape[0]](result, weights, vectors, self._m * self._n)
 
         ################################################################################################################
 

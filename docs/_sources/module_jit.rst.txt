@@ -10,6 +10,25 @@ This module provides an abstraction layer for Numba, enabling a single code to r
 .. automodule:: decontamination.jit
    :members:
 
+Kernel launches and data transfers
+----------------------------------
+
+Use ``kernel[use_gpu, threads_per_block, data_sizes](*args)``. For each of the
+one to three dimensions, ``None`` or ``0`` selects a block width automatically.
+The defaults are ``256``, ``(16, 16)`` and ``(8, 8, 4)``, subject to the limits of
+the GPU and the compiled kernel. A zero data size skips the computation.
+
+On GPU, a writable NumPy array passed directly to a kernel is copied back
+after the launch. Passing the same array twice shares a single GPU copy.
+Two distinct writable views with overlapping memory raise ``ValueError``.
+Use ``device_array_from`` to keep an input on the GPU between calls.
+Call ``copy_to_host()`` to retrieve a device result. A device array allocated
+on one backend cannot be reused on the other.
+
+Inside a decorated function, ``jit.is_cpu`` and ``jit.is_gpu`` select the
+implementation at compilation time. In a parallel CPU kernel, ``jit.prange``
+uses Numba's parallel loop. It behaves like ``range`` on GPU and without JIT.
+
 Example (new syntax)
 --------------------
 

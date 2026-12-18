@@ -162,17 +162,23 @@ class Correlation_ScalarAlt(correlation_abstract.Correlation_Abstract):
 
         chunk_size = max(1, data1.shape[0] // n_chunks)
 
-        threads_per_blocks = int(math.sqrt(get_max_gpu_threads()))
+        threads_per_blocks = min(256, get_max_gpu_threads())
+
+        ################################################################################################################
+        # ONE HISTOGRAM PER PARTITION, WITH AT MOST 2^20 EXTRA ELEMENTS PER QUANTITY                                   #
+        ################################################################################################################
+
+        n_parts = max(1, min(data2.shape[0], 16_384, 1_048_576 // self.n_bins))
 
         ################################################################################################################
 
-        device_w = device_array_zeros(shape = self.n_bins, dtype = np.float64)
-        device_logr = device_array_zeros(shape = self.n_bins, dtype = np.float64)
-        device_h = device_array_zeros(shape = self.n_bins, dtype = np.float64)
+        device_w = device_array_zeros(shape = (self.n_bins, n_parts), dtype = np.float64)
+        device_logr = device_array_zeros(shape = (self.n_bins, n_parts), dtype = np.float64)
+        device_h = device_array_zeros(shape = (self.n_bins, n_parts), dtype = np.float64)
 
         for start, stop in tqdm.tqdm(algo.batch_iterator(data1.shape[0], chunk_size), total = n_chunks):
 
-            compute_2pcf_step1[enable_gpu, (threads_per_blocks, threads_per_blocks), (stop - start, data2.shape[0])](
+            compute_2pcf_step1[enable_gpu, threads_per_blocks, n_parts](
                 device_w,
                 device_logr,
                 device_h,
@@ -193,9 +199,9 @@ class Correlation_ScalarAlt(correlation_abstract.Correlation_Abstract):
                 is_autocorr
             )
 
-        result_w = device_w.copy_to_host()
-        result_logr = device_logr.copy_to_host()
-        result_h = device_h.copy_to_host()
+        result_w = np.sum(device_w.copy_to_host(), axis = 1)
+        result_logr = np.sum(device_logr.copy_to_host(), axis = 1)
+        result_h = np.sum(device_h.copy_to_host(), axis = 1)
 
         ################################################################################################################
 
@@ -233,19 +239,10 @@ def compute_2pcf_step1(result_w: np.ndarray, result_logr: np.ndarray, result_h: 
         # GPU                                                                                                          #
         ################################################################################################################
 
-        i, j = jit.grid(2)
+        part = jit.grid(1)
+        if part < result_w.shape[1]:
 
-        if is_autocorr:
-
-            if i < data1.shape[0] and i < j < data2.shape[0]:
-
-                compute_2pcf_step2_xpu(result_w, result_logr, result_h, lon1[i], lon2[j], sin_lat1[i], sin_lat2[j], cos_lat1[i], cos_lat2[j], data1[i], data2[j], data1_weight[i], data2_weight[j], min_sep, max_sep, log_min_sep, inv_bin_width)
-
-        else:
-
-            if i < data1.shape[0] and j < data2.shape[0]:
-
-                compute_2pcf_step2_xpu(result_w, result_logr, result_h, lon1[i], lon2[j], sin_lat1[i], sin_lat2[j], cos_lat1[i], cos_lat2[j], data1[i], data2[j], data1_weight[i], data2_weight[j], min_sep, max_sep, log_min_sep, inv_bin_width)
+            _compute_2pcf_part_xpu(result_w, result_logr, result_h, lon1, lon2, sin_lat1, sin_lat2, cos_lat1, cos_lat2, data1, data2, data1_weight, data2_weight, min_sep, max_sep, log_min_sep, inv_bin_width, is_autocorr, part)
 
         ################################################################################################################
 
@@ -255,23 +252,28 @@ def compute_2pcf_step1(result_w: np.ndarray, result_logr: np.ndarray, result_h: 
         # CPU                                                                                                          #
         ################################################################################################################
 
-        if is_autocorr:
+        for part in nb.prange(result_w.shape[1]):
 
-            for i in nb.prange(data1.shape[0]):
-                for j in range(i + 1, data2.shape[0]):
+            _compute_2pcf_part_xpu(result_w, result_logr, result_h, lon1, lon2, sin_lat1, sin_lat2, cos_lat1, cos_lat2, data1, data2, data1_weight, data2_weight, min_sep, max_sep, log_min_sep, inv_bin_width, is_autocorr, part)
 
-                    compute_2pcf_step2_xpu(result_w, result_logr, result_h, lon1[i], lon2[j], sin_lat1[i], sin_lat2[j], cos_lat1[i], cos_lat2[j], data1[i], data2[j], data1_weight[i], data2_weight[j], min_sep, max_sep, log_min_sep, inv_bin_width)
+########################################################################################################################
 
-        else:
+@jit(kernel = False, inline = True, fastmath = True)
+def _compute_2pcf_part_xpu(result_w: np.ndarray, result_logr: np.ndarray, result_h: np.ndarray, lon1: np.ndarray, lon2: np.ndarray, sin_lat1: np.ndarray, sin_lat2: np.ndarray, cos_lat1: np.ndarray, cos_lat2: np.ndarray, data1: np.ndarray, data2: np.ndarray, data1_weight: np.ndarray, data2_weight: np.ndarray, min_sep: float, max_sep: float, log_min_sep: float, inv_bin_width: float, is_autocorr: bool, part: int) -> None:
 
-            for i in nb.prange(data1.shape[0]):
-                for j in range(0, data2.shape[0]):
+    partial_w = result_w[:, part]
+    partial_logr = result_logr[:, part]
+    partial_h = result_h[:, part]
 
-                    compute_2pcf_step2_xpu(result_w, result_logr, result_h, lon1[i], lon2[j], sin_lat1[i], sin_lat2[j], cos_lat1[i], cos_lat2[j], data1[i], data2[j], data1_weight[i], data2_weight[j], min_sep, max_sep, log_min_sep, inv_bin_width)
+    ####################################################################################################################
 
-        ################################################################################################################
+    for j in range(part, data2.shape[0], result_w.shape[1]):
 
-    jit.syncthreads()
+        stop = min(j, data1.shape[0]) if is_autocorr else data1.shape[0]
+
+        for i in range(stop):
+
+            compute_2pcf_step2_xpu(partial_w, partial_logr, partial_h, lon1[i], lon2[j], sin_lat1[i], sin_lat2[j], cos_lat1[i], cos_lat2[j], data1[i], data2[j], data1_weight[i], data2_weight[j], min_sep, max_sep, log_min_sep, inv_bin_width)
 
 ########################################################################################################################
 
@@ -303,10 +305,10 @@ def compute_2pcf_step2_xpu(result_w: np.ndarray, result_logr: np.ndarray, result
 
         weight = data1_weight * data2_weight
 
-        jit.atomic_add(result_w, bin_idx, weight * data1 * data2)
+        result_w[bin_idx] += weight * data1 * data2
 
-        jit.atomic_add(result_logr, bin_idx, weight * log_sep)
+        result_logr[bin_idx] += weight * log_sep
 
-        jit.atomic_add(result_h, bin_idx, weight)
+        result_h[bin_idx] += weight
 
 ########################################################################################################################

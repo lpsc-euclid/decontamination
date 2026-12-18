@@ -78,15 +78,6 @@ def asymptotic_decay_gpu(epoch: int, epochs: int) -> float:
 ########################################################################################################################
 
 @jit(inline = True)
-def atomic_add_vector_xpu(dest: np.ndarray, src: np.ndarray) -> None:
-
-    for i in range(dest.shape[0]):
-
-        jit.atomic_add(dest, i, src[i])
-
-########################################################################################################################
-
-@jit(inline = True)
 def square_distance_xpu(vector1: np.ndarray, vector2: np.ndarray) -> float:
 
     result = 0.0

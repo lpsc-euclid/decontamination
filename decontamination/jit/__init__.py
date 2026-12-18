@@ -19,7 +19,6 @@ import numba.cuda as cu
 
 from collections.abc import Sequence
 
-from . import atomic
 from . import processor
 from ..logging import logger
 
@@ -507,50 +506,6 @@ class jit(object):
         """
 
         pass
-
-    ####################################################################################################################
-
-    @staticmethod
-    def atomic_add(array: np.ndarray, idx: typing.Union[int, typing.Tuple[int, ...]], val: typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]) -> typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]:
-
-        """
-        Performs atomic `array[idx] += val` and returns the old value. Supported on int32/64 and float32/64 operands only.
-
-        CUDA callers must ensure that indices are in bounds and that floating-point values converted to integers are finite and in range.
-
-        Parameters
-        ----------
-        array : np.ndarray
-            Array to be modified.
-        idx : int or typing.Tuple[int, ...]
-            Integer index, or a tuple of integers for a multidimensional array.
-        val : typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]
-            New value.
-        """
-
-        return atomic.add(array, idx, val)
-
-    ####################################################################################################################
-
-    @staticmethod
-    def atomic_sub(array: np.ndarray, idx: typing.Union[int, typing.Tuple[int, ...]], val: typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]) -> typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]:
-
-        """
-        Performs atomic `array[idx] -= val` and returns the old value. Supported on int32/64 and float32/64 operands only.
-
-        CUDA callers must ensure that indices are in bounds and that floating-point values converted to integers are finite and in range.
-
-        Parameters
-        ----------
-        array : np.ndarray
-            Array to be modified.
-        idx : int or typing.Tuple[int, ...]
-            Integer index, or a tuple of integers for a multidimensional array.
-        val : typing.Union[np.float32, np.float64, float, np.int32, np.int64, int]
-            New value.
-        """
-
-        return atomic.sub(array, idx, val)
 
     ####################################################################################################################
 

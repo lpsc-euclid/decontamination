@@ -92,8 +92,6 @@ class Preprocessor(ast.NodeTransformer):
                     .replace('jit.local_empty', 'cuda_module.local.array')
                     .replace('jit.shared_empty', 'cuda_module.shared.array')
                     .replace('jit.syncthreads', 'cuda_module.syncthreads')
-                    .replace('jit.atomic_add', 'cuda_module.atomic.add')
-                    .replace('jit.atomic_sub', 'cuda_module.atomic.sub')
                 )
 
             else:
@@ -105,8 +103,6 @@ class Preprocessor(ast.NodeTransformer):
                     .replace('jit.local_empty', 'np.empty')
                     .replace('jit.shared_empty', 'np.empty')
                     .replace('jit.syncthreads', '#jit.syncthreads')
-                    .replace('jit.atomic_add', 'jit_module.atomic.add')
-                    .replace('jit.atomic_sub', 'jit_module.atomic.sub')
                 )
 
         else:
@@ -118,8 +114,6 @@ class Preprocessor(ast.NodeTransformer):
                 .replace('jit.local_empty', 'jit_module.jit.local_empty')
                 .replace('jit.shared_empty', 'jit_module.jit.shared_empty')
                 .replace('jit.syncthreads', 'jit_module.jit.syncthreads')
-                .replace('jit.atomic_add', 'jit_module.jit.atomic_add')
-                .replace('jit.atomic_sub', 'jit_module.jit.atomic_sub')
             )
 
 ########################################################################################################################

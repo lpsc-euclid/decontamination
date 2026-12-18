@@ -15,9 +15,11 @@ import numpy as np
 import numba as nb
 
 from ..logging import logger
-from .. import jit, device_array_zeros
+from .. import jit, DeviceArray, device_array_from, device_array_empty, device_array_zeros
 
-from . import som_abstract, square_distance_xpu, asymptotic_decay_cpu, asymptotic_decay_gpu, dataset_to_generator_builder
+from . import som_abstract, square_distance_xpu, asymptotic_decay_cpu, asymptotic_decay_gpu
+
+from .som_abstract import _find_bmu_xpu
 
 ########################################################################################################################
 
@@ -91,69 +93,116 @@ class SOM_Batch(som_abstract.SOM_Abstract):
 
     ####################################################################################################################
 
-    @staticmethod
-    @jit(kernel = True, parallel = True)
-    def _train_step1_epoch_kernel(numerator: np.ndarray, denominator: np.ndarray, weights: np.ndarray, topography: np.ndarray, vectors: np.ndarray, density: np.ndarray, cur_epoch: int, n_epochs: int, sigma0: float, mn: int, dim: int) -> None:
+    def _new_accumulators(self) -> typing.Tuple[DeviceArray, DeviceArray]:
 
-        if jit.is_gpu:
+        mn = self._m * self._n
 
-            ############################################################################################################
-            # GPU                                                                                                      #
-            ############################################################################################################
+        ################################################################################################################
+        # USE THE SAME REDUCTION ORDER ON CPU AND GPU, WITH AT MOST 2^20 EXTRA ELEMENTS                                #
+        ################################################################################################################
 
-            i = jit.grid(1)
-            if i < vectors.shape[0]:
+        n_parts = max(1, min(256, 1_048_576 // (mn * (self._dim + 1))))
 
-                sigma = sigma0 * asymptotic_decay_gpu(cur_epoch, n_epochs)
+        ################################################################################################################
 
-                if sigma < FLOAT_EPS:
-                    sigma = FLOAT_EPS
+        numerator = device_array_zeros(shape = (mn, self._dim, n_parts), dtype = self._dtype)
 
-                # noinspection PyTypeChecker
-                _train_step2_xpu(
-                    numerator,
-                    denominator,
-                    weights,
-                    topography,
-                    vectors[i],
-                    density[i],
-                    sigma,
-                    mn,
-                    dim
-                )
+        denominator = device_array_zeros(shape = (mn, n_parts), dtype = self._dtype)
 
-            ############################################################################################################
+        return numerator, denominator
+
+    ####################################################################################################################
+
+    def _normalize(self, numerator: DeviceArray, denominator: DeviceArray, count: int) -> np.ndarray:
+
+        if count == 0:
+
+            return np.zeros_like(self._weights)
+
+        ################################################################################################################
+
+        if denominator.shape[1] == 1:
+
+            numerator_host = numerator.copy_to_host()[:, :, 0]
+
+            denominator_host = denominator.copy_to_host()
 
         else:
 
-            ############################################################################################################
-            # CPU                                                                                                      #
-            ############################################################################################################
+            numerator_host = np.sum(numerator.copy_to_host(), axis = 2)
 
-            sigma = sigma0 * asymptotic_decay_cpu(cur_epoch, n_epochs)
+            denominator_host = np.sum(denominator.copy_to_host(), axis = 1, keepdims = True)
 
-            if sigma < FLOAT_EPS:
-                sigma = FLOAT_EPS
+        ################################################################################################################
 
-            for i in nb.prange(vectors.shape[0]):
+        return np.divide(
+            numerator_host,
+            denominator_host,
+            out = np.zeros_like(numerator_host),
+            where = denominator_host > FLOAT_EPS
+        )
 
-                _train_step2_xpu(
-                    numerator,
-                    denominator,
-                    weights,
-                    topography,
-                    vectors[i],
-                    density[i],
-                    sigma,
-                    mn,
-                    dim
-                )
+    ####################################################################################################################
+
+    def _train_step(self, numerator: DeviceArray, denominator: DeviceArray, vectors: np.ndarray, density: typing.Optional[np.ndarray], cur_epoch: typing.Optional[int], cur_vector: int, enable_gpu: bool, threads_per_blocks: typing.Optional[int]) -> None:
+
+        count = vectors.shape[0]
+
+        mn = self._m * self._n
+
+        ################################################################################################################
+
+        vectors_device = device_array_from(np.ascontiguousarray(vectors, dtype = self._dtype))
+
+        density_device = device_array_from(np.ascontiguousarray(density, dtype = self._dtype) if density is not None else np.ones(count, dtype = self._dtype))
+
+        ################################################################################################################
+
+        winners = device_array_empty(shape = count, dtype = np.int32)
+
+        inv_2sigma2 = device_array_empty(shape = count, dtype = np.float64)
+
+        ################################################################################################################
+        # ONE WINNER AND ONE NEIGHBORHOOD RADIUS PER VECTOR                                                            #
+        ################################################################################################################
+
+        SOM_Batch._train_step1_kernel[enable_gpu, threads_per_blocks, count](
+            winners,
+            inv_2sigma2,
+            self._weights,
+            vectors_device,
+            density_device,
+            cur_epoch if cur_epoch is not None else cur_vector,
+            self._n_epochs if cur_epoch is not None else self._n_vectors,
+            cur_epoch is not None,
+            self._dtype(self._sigma),
+            mn
+        )
+
+        ################################################################################################################
+        # ONE PAIR OF ACCUMULATORS PER NEURON AND PARTITION                                                            #
+        ################################################################################################################
+
+        n_parts = denominator.shape[1]
+
+        SOM_Batch._train_step2_kernel[enable_gpu, threads_per_blocks, mn * n_parts](
+            numerator,
+            denominator,
+            self._topography,
+            vectors_device,
+            density_device,
+            winners,
+            inv_2sigma2,
+            cur_vector,
+            mn,
+            self._dim
+        )
 
     ####################################################################################################################
 
     @staticmethod
     @jit(kernel = True, parallel = True)
-    def _train_step1_iter_kernel(numerator: np.ndarray, denominator: np.ndarray, weights: np.ndarray, topography: np.ndarray, vectors: np.ndarray, density: np.ndarray, cur_vector: int, n_vectors: int, sigma0: float, mn: int, dim: int) -> None:
+    def _train_step1_kernel(winners: np.ndarray, inv_2sigma2: np.ndarray, weights: np.ndarray, vectors: np.ndarray, density: np.ndarray, cur_step: int, n_steps: int, by_epoch: bool, sigma0: float, mn: int) -> None:
 
         if jit.is_gpu:
 
@@ -164,23 +213,11 @@ class SOM_Batch(som_abstract.SOM_Abstract):
             i = jit.grid(1)
             if i < vectors.shape[0]:
 
-                sigma = sigma0 * asymptotic_decay_gpu(cur_vector + i, n_vectors)
+                step = cur_step if by_epoch else cur_step + i
 
-                if sigma < FLOAT_EPS:
-                    sigma = FLOAT_EPS
+                sigma = sigma0 * asymptotic_decay_gpu(step, n_steps)
 
-                # noinspection PyTypeChecker
-                _train_step2_xpu(
-                    numerator,
-                    denominator,
-                    weights,
-                    topography,
-                    vectors[i],
-                    density[i],
-                    sigma,
-                    mn,
-                    dim
-                )
+                _train_step1_xpu(winners, inv_2sigma2, weights, vectors[i], density[i], sigma, mn, i)
 
             ############################################################################################################
 
@@ -192,22 +229,46 @@ class SOM_Batch(som_abstract.SOM_Abstract):
 
             for i in nb.prange(vectors.shape[0]):
 
-                sigma = sigma0 * asymptotic_decay_cpu(cur_vector + i, n_vectors)
+                step = cur_step if by_epoch else cur_step + i
 
-                if sigma < FLOAT_EPS:
-                    sigma = FLOAT_EPS
+                sigma = sigma0 * asymptotic_decay_cpu(step, n_steps)
 
-                _train_step2_xpu(
-                    numerator,
-                    denominator,
-                    weights,
-                    topography,
-                    vectors[i],
-                    density[i],
-                    sigma,
-                    mn,
-                    dim
-                )
+                _train_step1_xpu(winners, inv_2sigma2, weights, vectors[i], density[i], sigma, mn, i)
+
+    ####################################################################################################################
+
+    @staticmethod
+    @jit(kernel = True, parallel = True)
+    def _train_step2_kernel(numerator: np.ndarray, denominator: np.ndarray, topography: np.ndarray, vectors: np.ndarray, density: np.ndarray, winners: np.ndarray, inv_2sigma2: np.ndarray, cur_vector: int, mn: int, dim: int) -> None:
+
+        if jit.is_gpu:
+
+            ############################################################################################################
+            # GPU                                                                                                      #
+            ############################################################################################################
+
+            n_parts = denominator.shape[1]
+
+            index = jit.grid(1)
+            if index < mn * n_parts:
+
+                i = index // n_parts
+
+                start = index % n_parts
+
+                _train_step2_xpu(numerator, denominator, topography, vectors, density, winners, inv_2sigma2, i, dim, cur_vector, start, n_parts)
+
+            ############################################################################################################
+
+        else:
+
+            ############################################################################################################
+            # CPU                                                                                                      #
+            ############################################################################################################
+
+            for i in nb.prange(mn):
+
+                _train_step2_xpu(numerator, denominator, topography, vectors, density, winners, inv_2sigma2, i, dim, cur_vector, 0, 1)
 
     ####################################################################################################################
 
@@ -259,11 +320,6 @@ class SOM_Batch(som_abstract.SOM_Abstract):
 
         ################################################################################################################
 
-        dataset_generator_builder = dataset_to_generator_builder(    dataset    )
-        density_generator_builder = dataset_to_generator_builder(dataset_weights)
-
-        ################################################################################################################
-
         self._n_epochs = n_epochs
 
         self._n_vectors = n_vectors
@@ -286,77 +342,32 @@ class SOM_Batch(som_abstract.SOM_Abstract):
 
                 ########################################################################################################
 
-                numerator = device_array_zeros(shape = (self._m * self._n, self._dim), dtype = self._dtype)
+                cur_vector = 0
 
-                denominator = device_array_zeros(shape = (self._m * self._n, ), dtype = self._dtype)
-
-                ########################################################################################################
-
-                if density_generator_builder is not None:
-
-                    dataset_generator = dataset_generator_builder()
-                    density_generator = density_generator_builder()
-
-                    for vectors_chunk, weight_chunk in zip(dataset_generator(), density_generator()):
-
-                        if vectors_chunk.shape[0] != weight_chunk.shape[0]:
-
-                            raise ValueError('`dataset` and `dataset_weights` chunks must be aligned')
-
-                        SOM_Batch._train_step1_epoch_kernel[enable_gpu, threads_per_blocks, vectors_chunk.shape[0]](
-                            numerator,
-                            denominator,
-                            self._weights,
-                            self._topography,
-                            vectors_chunk.astype(self._dtype, copy = False),
-                            weight_chunk.astype(self._dtype, copy = False),
-                            cur_epoch,
-                            n_epochs,
-                            self._dtype(self._sigma),
-                            self._m * self._n,
-                            self._dim
-                        )
-
-                        gc.collect()
-
-                else:
-
-                    dataset_generator = dataset_generator_builder()
-
-                    for vectors_chunk in dataset_generator():
-
-                        SOM_Batch._train_step1_epoch_kernel[enable_gpu, threads_per_blocks, vectors_chunk.shape[0]](
-                            numerator,
-                            denominator,
-                            self._weights,
-                            self._topography,
-                            vectors_chunk.astype(self._dtype, copy = False),
-                            np.ones(vectors_chunk.shape[0], dtype = self._dtype),
-                            cur_epoch,
-                            n_epochs,
-                            self._dtype(self._sigma),
-                            self._m * self._n,
-                            self._dim
-                        )
-
-                        gc.collect()
+                numerator, denominator = self._new_accumulators()
 
                 ########################################################################################################
 
-                numerator_host = numerator.copy_to_host()
+                for vectors_chunk, weight_chunk in self._dataset_batches(dataset, dataset_weights, False):
 
-                denominator_temp = denominator.copy_to_host()
+                    self._train_step(
+                        numerator,
+                        denominator,
+                        vectors_chunk,
+                        weight_chunk,
+                        cur_epoch,
+                        cur_vector,
+                        enable_gpu,
+                        threads_per_blocks
+                    )
 
-                denominator_host = denominator_temp[:, np.newaxis]
+                    cur_vector += vectors_chunk.shape[0]
+
+                gc.collect()
 
                 ########################################################################################################
 
-                self._weights[:] = self._history[cur_epoch] = np.divide(
-                    numerator_host,
-                    denominator_host,
-                    out = np.zeros_like(numerator_host),
-                    where = denominator_host > FLOAT_EPS
-                )
+                self._weights[:] = self._history[cur_epoch] = self._normalize(numerator, denominator, cur_vector)
 
                 ########################################################################################################
 
@@ -391,99 +402,44 @@ class SOM_Batch(som_abstract.SOM_Abstract):
 
             ############################################################################################################
 
-            numerator = device_array_zeros(shape = (self._m * self._n, self._dim), dtype = self._dtype)
-
-            denominator = device_array_zeros(shape = (self._m * self._n, ), dtype = self._dtype)
+            numerator, denominator = self._new_accumulators()
 
             ############################################################################################################
 
             progress_bar = tqdm.tqdm(total = n_vectors, disable = not show_progress_bar)
 
-            if density_generator_builder is not None:
+            for vectors_chunk, weight_chunk in self._dataset_batches(dataset, dataset_weights, False):
 
-                dataset_generator = dataset_generator_builder()
-                density_generator = density_generator_builder()
+                count = min(vectors_chunk.shape[0], n_vectors - cur_vector)
 
-                for vectors_chunk, weight_chunk in zip(dataset_generator(), density_generator()):
+                if count == 0:
 
-                    if vectors_chunk.shape[0] != weight_chunk.shape[0]:
+                    break
 
-                        raise ValueError('`dataset` and `dataset_weights` chunks must be aligned')
+                self._train_step(
+                    numerator,
+                    denominator,
+                    vectors_chunk[0: count],
+                    weight_chunk[0: count] if weight_chunk is not None else None,
+                    None,
+                    cur_vector,
+                    enable_gpu,
+                    threads_per_blocks
+                )
 
-                    count = min(vectors_chunk.shape[0], n_vectors - cur_vector)
+                cur_vector += count
 
-                    SOM_Batch._train_step1_iter_kernel[enable_gpu, threads_per_blocks, count](
-                        numerator,
-                        denominator,
-                        self._weights,
-                        self._topography,
-                        vectors_chunk[0: count].astype(self._dtype, copy = False),
-                        weight_chunk[0: count].astype(self._dtype, copy = False),
-                        cur_vector,
-                        n_vectors,
-                        self._dtype(self._sigma),
-                        self._m * self._n,
-                        self._dim
-                    )
+                progress_bar.update(count)
 
-                    gc.collect()
+                if cur_vector >= n_vectors:
 
-                    cur_vector += count
+                    break
 
-                    progress_bar.update(count)
-
-                    if cur_vector >= n_vectors:
-
-                        break
-
-            else:
-
-                dataset_generator = dataset_generator_builder()
-
-                for vectors_chunk in dataset_generator():
-
-                    count = min(vectors_chunk.shape[0], n_vectors - cur_vector)
-
-                    SOM_Batch._train_step1_iter_kernel[enable_gpu, threads_per_blocks, count](
-                        numerator,
-                        denominator,
-                        self._weights,
-                        self._topography,
-                        vectors_chunk[0: count].astype(self._dtype, copy = False),
-                        np.ones(count, dtype = self._dtype),
-                        cur_vector,
-                        n_vectors,
-                        self._dtype(self._sigma),
-                        self._m * self._n,
-                        self._dim
-                    )
-
-                    gc.collect()
-
-                    cur_vector += count
-
-                    progress_bar.update(count)
-
-                    if cur_vector >= n_vectors:
-
-                        break
+            gc.collect()
 
             ############################################################################################################
 
-            numerator_host = numerator.copy_to_host()
-
-            denominator_temp = denominator.copy_to_host()
-
-            denominator_host = denominator_temp[:, np.newaxis]
-
-            ############################################################################################################
-
-            self._weights[:] = self._history[0] = np.divide(
-                numerator_host,
-                denominator_host,
-                out = np.zeros_like(numerator_host),
-                where = denominator_host > FLOAT_EPS
-            )
+            self._weights[:] = self._history[0] = self._normalize(numerator, denominator, cur_vector)
 
             ############################################################################################################
 
@@ -506,63 +462,42 @@ class SOM_Batch(som_abstract.SOM_Abstract):
 
 ########################################################################################################################
 
+@jit(inline = True)
+def _train_step1_xpu(winners: np.ndarray, inv_2sigma2: np.ndarray, weights: np.ndarray, vector: np.ndarray, density: float, sigma: float, mn: int, i: int) -> None:
+
+    if sigma < FLOAT_EPS:
+        sigma = FLOAT_EPS
+
+    inv_2sigma2[i] = 1.0 / (2.0 * sigma * sigma)
+
+    winners[i] = _find_bmu_xpu(weights, vector, mn, -1) if density > 0.0 else -1
+
+########################################################################################################################
+
 @jit(fastmath = True)
-def _train_step2_xpu(numerator: np.ndarray, denominator: np.ndarray, weights: np.ndarray, topography: np.ndarray, vector: np.ndarray, density: float, sigma: float, mn: int, dim: int) -> None:
+def _train_step2_xpu(numerator: np.ndarray, denominator: np.ndarray, topography: np.ndarray, vectors: np.ndarray, density: np.ndarray, winners: np.ndarray, inv_2sigma2: np.ndarray, i: int, dim: int, cur_vector: int, start: int, stride: int) -> None:
 
-    if not (density > 0.0):
+    for j in range(start, vectors.shape[0], stride):
 
-        return
-
-    ####################################################################################################################
-    # DO BMUS CALCULATION                                                                                              #
-    ####################################################################################################################
-
-    min_distance = 1.0e99
-    min_index = -1
-
-    for index in range(mn):
-
-        distance = square_distance_xpu(weights[index], vector)
-
-        if distance != distance:
+        if winners[j] < 0:
 
             continue
 
-        if min_distance > distance:
+        ################################################################################################################
 
-            min_distance = distance
-            min_index = index
+        bmu = topography[winners[j]]
 
-    ####################################################################################################################
-
-    if min_index < 0:
-
-        return
-
-    bmu = topography[min_index]
-
-    ####################################################################################################################
-    # UPDATE WEIGHTS                                                                                                   #
-    ####################################################################################################################
-
-    inv_2sigma2 = 1.0 / (2.0 * sigma * sigma)
-
-    ####################################################################################################################
-
-    for i in range(mn):
+        neighborhood_i = density[j] * math.exp(-square_distance_xpu(topography[i], bmu) * inv_2sigma2[j])
 
         ################################################################################################################
 
-        neighborhood_i = density * math.exp(-square_distance_xpu(topography[i], bmu) * inv_2sigma2)
-
-        ################################################################################################################
-
-        numerator_i = numerator[i]
+        # Keep the same partition for each vector across generator boundaries.
+        part = (cur_vector + j) % denominator.shape[1]
 
         for k in range(dim):
 
-            jit.atomic_add(numerator_i, k, neighborhood_i * vector[k])
+            numerator[i, k, part] += numerator.dtype.type(neighborhood_i * vectors[j, k])
 
-        jit.atomic_add(denominator, i, neighborhood_i * 1.0000000)
+        denominator[i, part] += denominator.dtype.type(neighborhood_i)
 
 ########################################################################################################################

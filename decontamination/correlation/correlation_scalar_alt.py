@@ -297,7 +297,7 @@ def compute_2pcf_step2_xpu(result_w: np.ndarray, result_logr: np.ndarray, result
 
         log_sep = math.log(sep)
 
-        bin_idx = int((log_sep - log_min_sep) * inv_bin_width)
+        bin_idx = min(result_w.shape[0] - 1, max(0, int((log_sep - log_min_sep) * inv_bin_width)))
 
         ################################################################################################################
 

@@ -24,6 +24,10 @@ class Correlation_Abstract(abc.ABC):
 
     def __init__(self, min_sep: float, max_sep: float, n_bins: int):
 
+        if n_bins <= 0:
+
+            raise ValueError('n_bins must be positive')
+
         if min_sep == 0.0:
 
             min_sep = 0.1
